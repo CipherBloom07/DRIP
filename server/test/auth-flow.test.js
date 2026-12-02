@@ -293,6 +293,13 @@ test('authentication, session, password reset and administrator user management 
     assert.equal(logout.headers.getSetCookie().filter(cookie => /Expires=Thu, 01 Jan 1970/i.test(cookie)).length, 2);
     assert.equal((await request('/api/auth/me', { cookie: extractCookie(refreshed, 'access_token') })).status, 401);
 
+    const accessOnlyLogin = await login(admin.username, resetPassword);
+    assert.equal(accessOnlyLogin.status, 200);
+    const accessOnlyCookie = extractCookie(accessOnlyLogin, 'access_token');
+    assert.equal((await request('/api/auth/logout', { method: 'POST', cookie: accessOnlyCookie })).status, 200);
+    assert.equal((await request('/api/auth/me', { cookie: accessOnlyCookie })).status, 401);
+    assert.equal((await request('/uploads/nonexistent.jpg')).status, 401);
+
     const auditEntries = await AuditLog.findAll({
       where: { user_id: admin.id, entity: 'User' },
     });

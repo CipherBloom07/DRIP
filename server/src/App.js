@@ -2,11 +2,12 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import path from 'path';
-import { fileURLToPath } from 'url';
 import { apiLimiter } from './middleware/rateLimit.js';
 import { notFound, errorHandler } from './middleware/error.js';
 import { asyncHandler } from './middleware/asyncHandler.js';
+import { authenticate } from './middleware/auth.js';
+import { requirePermission } from './middleware/rbac.js';
+import { UPLOAD_DIR } from './middleware/upload.js';
 import { sequelize } from './models/index.js';
 
 import authRoutes from './routes/auth.js';
@@ -25,7 +26,6 @@ import technicianRoutes from './routes/technicians.js';
 import roleRoutes from './routes/roles.js';
 import locationRoutes from './routes/locations.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 
 // Security headers
@@ -62,7 +62,7 @@ app.use('/api/photos', photoRoutes);
 app.use('/api/technicians', technicianRoutes);
 
 // Serve uploaded photos
-app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+app.use('/uploads', authenticate, requirePermission('inspection:view'), express.static(UPLOAD_DIR));
 
 app.use(notFound);
 app.use(errorHandler);
