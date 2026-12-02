@@ -1,0 +1,70 @@
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { apiLimiter } from './middleware/rateLimit.js';
+import { notFound, errorHandler } from './middleware/error.js';
+import { asyncHandler } from './middleware/asyncHandler.js';
+import { sequelize } from './models/index.js';
+
+import authRoutes from './routes/auth.js';
+import userRoutes from './routes/users.js';
+import schemeRoutes from './routes/schemes.js';
+import equipmentRoutes from './routes/equipment.js';
+import inspectionRoutes from './routes/inspections.js';
+import faultRoutes from './routes/faults.js';
+import maintenanceRoutes from './routes/maintenance.js';
+import dashboardRoutes from './routes/dashboard.js';
+import reportRoutes from './routes/reports.js';
+import auditRoutes from './routes/audit.js';
+import notificationRoutes from './routes/notifications.js';
+import photoRoutes from './routes/photos.js';
+import technicianRoutes from './routes/technicians.js';
+import roleRoutes from './routes/roles.js';
+import locationRoutes from './routes/locations.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const app = express();
+
+// Security headers
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  contentSecurityPolicy: false,
+}));
+
+app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173', credentials: true }));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
+app.use('/api', apiLimiter);
+
+// Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/roles', roleRoutes);
+app.use('/api/locations', locationRoutes);
+app.get('/api/health', asyncHandler(async (req, res) => {
+  await sequelize.authenticate();
+  res.json({ status: 'ok', database: 'connected' });
+}));
+app.use('/api/schemes', schemeRoutes);
+app.use('/api/equipment', equipmentRoutes);
+app.use('/api/inspections', inspectionRoutes);
+app.use('/api/faults', faultRoutes);
+app.use('/api/maintenance', maintenanceRoutes);
+app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/reports', reportRoutes);
+app.use('/api/audit', auditRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/photos', photoRoutes);
+app.use('/api/technicians', technicianRoutes);
+
+// Serve uploaded photos
+app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+
+app.use(notFound);
+app.use(errorHandler);
+
+export default app;

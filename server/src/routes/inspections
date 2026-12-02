@@ -1,0 +1,16 @@
+import express from 'express';
+import { listInspections, getInspection, createInspection, uploadPhotos } from '../controllers/inspectionController.js';
+import { authenticate } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/rbac.js';
+import { upload } from '../middleware/upload.js';
+
+const router = express.Router();
+
+router.use(authenticate);
+
+router.get('/', requirePermission('inspection:view'), listInspections);
+router.get('/:id', requirePermission('inspection:view'), getInspection);
+router.post('/', requirePermission('inspection:create'), createInspection);
+router.post('/:id/photos', requirePermission('inspection:create'), upload.array('photos', 10), uploadPhotos);
+
+export default router;
