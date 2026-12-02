@@ -6,6 +6,8 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
+let refreshPromise = null;
+
 api.interceptors.response.use(
   res => res,
   async err => {
@@ -16,7 +18,10 @@ api.interceptors.response.use(
     if (shouldRefresh) {
       orig._retry = true;
       try {
-        await api.post('/auth/refresh');
+        if (!refreshPromise) {
+          refreshPromise = api.post('/auth/refresh').finally(() => { refreshPromise = null; });
+        }
+        await refreshPromise;
         return api(orig);
       } catch (refreshError) {
         return Promise.reject(refreshError);
