@@ -1,4 +1,4 @@
-import { Sequelize } from 'sequelize';
+﻿import { Sequelize } from 'sequelize';
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -11,7 +11,7 @@ if (!['postgres', 'mysql'].includes(dialect)) {
 }
 const options = {
     dialect,
-    logging: process.env.NODE_ENV === 'development' ? console.log : false,
+    logging: process.env.DB_LOGGING === 'true' ? console.log : false,
     pool: { max: 10, min: 0, acquire: 30000, idle: 10000 },
     define: { timestamps: true, underscored: true },
 };
