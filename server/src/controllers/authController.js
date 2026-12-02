@@ -3,7 +3,7 @@ import { AuditLog, RefreshToken, Role, User, sequelize } from '../models/index.j
 import { verifyPassword, validatePasswordStrength, hashPassword } from '../utils/password.js';
 import {
   signAccessToken, sign2faChallenge, signRefreshToken,
-  verify2faChallenge, verifyRefreshToken, hashToken,
+  verify2faChallenge, verifyRefreshToken, verifyAccessToken, hashToken,
 } from '../utils/jwt.js';
 import { verifyTotpCode } from '../utils/totp.js';
 import { consumePasswordReset, issuePasswordReset } from '../services/passwordReset.js';
@@ -55,7 +55,7 @@ export async function login(req, res) {
       where: { [Op.or]: [{ username: identifier }, { email: identifier.toLowerCase() }] },
       include: [Role],
       transaction,
-      lock: transaction.LOCK.UPDATE,
+      lock: sequelize.getDialect() === 'postgres' ? { level: transaction.LOCK.UPDATE, of: User } : transaction.LOCK.UPDATE,
     });
     if (!user || !user.is_active) return { kind: 'invalid' };
 
