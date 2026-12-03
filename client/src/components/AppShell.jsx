@@ -42,16 +42,16 @@ const navigation = [
   {
     section: 'MANAGEMENT',
     items: [
-      { label: 'Fault Reporting', icon: CircleAlert, ready: false },
-      { label: 'Maintenance Schedule', icon: MapPinned, ready: false },
-      { label: 'Department Reports', icon: FileBarChart, ready: false },
+      { label: 'Fault Reporting', icon: CircleAlert, to: '/faults', ready: true },
+      { label: 'Maintenance Schedule', icon: MapPinned, to: '/maintenance', ready: true, roles: ['Admin','Manager','Officer','Technician'] },
+      { label: 'Department Reports', icon: FileBarChart, to: '/reports', ready: true, roles: ['Admin','Manager','Officer'] },
     ],
   },
   {
     section: 'ADMINISTRATION',
     items: [
       { label: 'User Management', icon: Users, to: '/users', ready: true, admin: true },
-      { label: 'Audit Logs', icon: ShieldCheck, ready: false },
+      { label: 'Audit Logs', icon: ShieldCheck, to: '/audit', ready: true, roles: ['Admin','Manager'] },
     ],
   },
 ];
@@ -83,6 +83,12 @@ export default function AppShell() {
   else if (currentPath.includes('/equipment')) pageTitle = 'Equipment Inventory';
   else if (currentPath.includes('/inspections')) pageTitle = 'Field Inspections';
   else if (currentPath.includes('/users')) pageTitle = 'User Management';
+
+  else if (currentPath.includes('/faults')) pageTitle = 'Fault Reporting';
+  else if (currentPath.includes('/maintenance')) pageTitle = 'Maintenance Schedule';
+  else if (currentPath.includes('/reports')) pageTitle = 'Department Reports';
+  else if (currentPath.includes('/audit')) pageTitle = 'Audit Logs';
+  else if (currentPath.includes('/notifications')) pageTitle = 'Notifications';
 
   const userInitials = (user?.fullName || user?.username || 'DO')
     .split(' ')
@@ -124,7 +130,7 @@ export default function AppShell() {
         {/* Navigation Items */}
         <div className="flex-1 overflow-y-auto px-3.5 py-5 space-y-6">
           {navigation.map((group) => {
-            const visibleItems = group.items.filter(item => !item.admin || user?.role === 'Admin');
+            const visibleItems = group.items.filter(item => (!item.admin || user?.role === 'Admin') && (!item.roles || item.roles.includes(user?.role)));
             if (visibleItems.length === 0) return null;
 
             return (
@@ -229,6 +235,7 @@ export default function AppShell() {
 
           {/* Top Actions & Profile Dropdown */}
           <div className="flex items-center gap-3">
+            <NavLink to="/notifications" aria-label="Notifications" title="Notifications" className="p-2 rounded-lg text-slate-600 hover:bg-slate-100"><Bell className="w-5 h-5" strokeWidth={1.75} /></NavLink>
             <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-[#02502a] border border-emerald-200/80 rounded-full text-xs font-medium">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
               <span>All Systems Operational</span>
