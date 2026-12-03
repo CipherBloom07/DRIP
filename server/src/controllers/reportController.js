@@ -1,25 +1,26 @@
 import { Op } from 'sequelize';
 import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
+import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Scheme, Fault, Equipment, District, Province, FaultPart } from '../models/index.js';
 
 function monthRange(query) {
   const now = new Date();
-  const month = query.month ? parseInt(query.month, 10) - 1 : now.getMonth();
-  const year = query.year ? parseInt(query.year, 10) : now.getFullYear();
-  const start = new Date(year, month, 1);
-  const end = new Date(year, month + 1, 0);
-  return { start, end, label: start.toLocaleString('en-US', { month: 'long', year: 'numeric' }) };
+  const month = query.month ? Number(query.month) - 1 : now.getMonth();
+  const year = query.year ? Number(query.year) : now.getFullYear();
+  if (!Number.isInteger(month) || month < 0 || month > 11 || !Number.isInteger(year) || year < 1900 || year > 9999) throw Object.assign(new Error('Invalid reporting period'), { status: 400 });
+  const start = new Date(Date.UTC(year, month, 1));
+  const end = new Date(Date.UTC(year, month + 1, 0));
+  return { start: start.toISOString().slice(0,10), end: end.toISOString().slice(0,10), label: start.toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) };
 }
 
 export async function monthlyStatus(req, res) {
-  const { label } = monthRange(req.query);
+
   const schemes = await Scheme.findAll({ include: [{ model: District, include: [Province] }] });
   const rows = schemes.map(s => [s.name, s.District?.Province?.name || '', s.District?.name || '', s.hectares, s.farmer_count, s.status]);
   const counts = { Functional: 0, 'Partially functional': 0, 'Non-functional': 0 };
   schemes.forEach(s => counts[s.status]++);
-  return sendReport(res, req, `Monthly Status Report - ${label}`,
+  return sendReport(res, req, 'Current Scheme Status Snapshot',
     ['Scheme', 'Province', 'District', 'Hectares', 'Farmers', 'Status'], rows,
     [['Summary', 'Count'], ...Object.entries(counts)]);
 }
