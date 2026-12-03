@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { AlertTriangle, ArrowLeft, Eye, EyeOff, KeyRound, LockKeyhole, Waves } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api.js';
 import Button from '../components/ui/Button.jsx';
-import Input from '../components/ui/Input.jsx';
 
 export default function ResetPasswordPage() {
   const [params] = useSearchParams();
@@ -25,63 +24,85 @@ export default function ResetPasswordPage() {
     setSubmitting(true);
     try {
       await api.post('/auth/reset-password', { token, newPassword: password });
-      navigate('/login', { replace: true, state: { notice: 'Password reset successfully. Sign in with your new credentials.' } });
+      navigate('/login', { replace: true, state: { notice: 'Password reset successfully. Please sign in.' } });
     } catch (requestError) {
-      setError(requestError.response?.data?.error || 'The reset link could not be verified. Request a new link and try again.');
+      setError(requestError.response?.data?.error || 'The reset link could not be verified. Request a new link.');
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="min-h-screen bg-slate-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-950 to-brand-950 pointer-events-none" />
+    <div className="min-h-screen bg-[#011a40] flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative">
+      <div
+        className="absolute inset-0 opacity-10 pointer-events-none"
+        style={{
+          backgroundImage: 'radial-gradient(circle at 1px 1px, #60a5fa 1px, transparent 0)',
+          backgroundSize: '24px 24px',
+        }}
+      />
+
       <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center p-3 rounded-2xl bg-gradient-to-tr from-brand-600 to-brand-500 shadow-xl shadow-brand-500/20 mb-3">
-            <Waves className="w-8 h-8 text-white" />
+        <div className="text-center mb-7">
+          <div className="flex justify-center mb-3">
+            <img
+              src="/drip-logo-dark.png"
+              alt="DRIP"
+              className="h-20 w-auto object-contain drop-shadow"
+            />
           </div>
-          <h2 className="text-3xl font-extrabold tracking-tight text-white">
-            Set New Password
-          </h2>
-          <p className="mt-1 text-xs text-slate-400 font-medium">
-            Choose a strong password with at least 8 characters.
+          <p className="text-xs text-blue-200/80 font-medium tracking-wide">
+            Every scheme. Every drop. On record.
           </p>
         </div>
 
         {error && (
-          <div className="mb-4 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+          <div className="mb-4 p-3.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" strokeWidth={1.75} />
             <span>{error}</span>
           </div>
         )}
 
-        <div className="bg-white/95 backdrop-blur-md py-8 px-6 shadow-2xl rounded-2xl sm:px-10 border border-white/20">
+        <div className="bg-white py-8 px-6 shadow-xl rounded-xl sm:px-8 border border-slate-200">
+          <div className="mb-5 pb-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Set New Password</h2>
+              <p className="text-xs text-slate-500 mt-0.5">At least 8 characters with letters &amp; numbers</p>
+            </div>
+            <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-600">
+              <KeyRound className="w-4 h-4" strokeWidth={1.75} />
+            </div>
+          </div>
+
           {!token ? (
-            <div className="text-center space-y-4">
-              <p className="text-xs text-rose-600 font-medium">This password reset link is invalid or incomplete.</p>
+            <div className="space-y-4">
+              <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+                This reset link is invalid or expired. Please request a new password reset link.
+              </div>
               <Link to="/forgot-password">
-                <Button variant="primary" size="sm" className="w-full">
-                  Request New Reset Link
+                <Button variant="primary" size="md" className="w-full bg-[#01275f] hover:bg-[#07387c]">
+                  Request New Link
                 </Button>
               </Link>
             </div>
           ) : (
             <form onSubmit={submit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                <label htmlFor="new-password" className="block text-xs font-semibold text-slate-700 mb-1.5">
                   New Password
                 </label>
                 <div className="relative">
                   <input
+                    id="new-password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
                     minLength={8}
                     maxLength={128}
                     required
                     value={password}
                     onChange={event => setPassword(event.target.value)}
-                    placeholder="At least 8 characters"
-                    className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 pr-10 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+                    placeholder="Enter new password"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 pr-10 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f]"
                   />
                   <button
                     type="button"
@@ -89,43 +110,53 @@ export default function ResetPasswordPage() {
                     className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {showPassword ? <EyeOff className="w-4 h-4" strokeWidth={1.75} /> : <Eye className="w-4 h-4" strokeWidth={1.75} />}
                   </button>
                 </div>
               </div>
 
-              <Input
-                label="Confirm New Password"
-                type={showPassword ? 'text' : 'password'}
-                minLength={8}
-                maxLength={128}
-                required
-                value={confirmation}
-                onChange={event => setConfirmation(event.target.value)}
-                placeholder="Re-enter password"
-              />
+              <div>
+                <label htmlFor="confirm-password" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Confirm Password
+                </label>
+                <input
+                  id="confirm-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  minLength={8}
+                  maxLength={128}
+                  required
+                  value={confirmation}
+                  onChange={event => setConfirmation(event.target.value)}
+                  placeholder="Repeat new password"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f]"
+                />
+              </div>
 
-              <div className="pt-2">
+              <div className="pt-2 space-y-2">
                 <Button
                   variant="primary"
                   type="submit"
                   size="md"
-                  className="w-full"
+                  className="w-full bg-[#01275f] hover:bg-[#07387c]"
                   loading={submitting}
                 >
-                  Update Password
+                  Save New Password
                 </Button>
-              </div>
 
-              <div className="text-center pt-2">
-                <Link to="/login" className="text-xs font-semibold text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1">
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Back to Sign In</span>
+                <Link to="/login" className="block text-center">
+                  <Button variant="ghost" size="sm" className="w-full text-slate-600" icon={ArrowLeft}>
+                    Back to Sign In
+                  </Button>
                 </Link>
               </div>
             </form>
           )}
         </div>
+
+        <p className="mt-6 text-center text-[11px] text-blue-200/60">
+          Department Reporting and Irrigation Performance
+        </p>
       </div>
     </div>
   );

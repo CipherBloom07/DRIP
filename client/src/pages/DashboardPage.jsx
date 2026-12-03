@@ -10,7 +10,6 @@ import {
   Gauge,
   MapPin,
   RefreshCw,
-  Waves,
   Wrench,
   ShieldCheck,
   CheckCircle2,
@@ -102,7 +101,7 @@ export default function DashboardPage() {
             Refresh Data
           </Button>
           <NavLink to="/schemes">
-            <Button variant="primary" size="sm" icon={Waves}>
+            <Button variant="primary" size="sm" icon={Droplets}>
               Scheme Register
             </Button>
           </NavLink>
@@ -122,12 +121,12 @@ export default function DashboardPage() {
       {/* Top Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Registered Schemes */}
-        <Card className="border-l-4 border-l-brand-600">
+        <Card className="border-l-4 border-l-[#01275f]">
           <CardContent className="p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Registered Schemes</span>
-              <div className="w-9 h-9 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center">
-                <Droplets className="w-5 h-5" />
+              <div className="w-8 h-8 rounded-md bg-slate-100 text-[#01275f] flex items-center justify-center border border-slate-200/80">
+                <Droplets className="w-4 h-4" strokeWidth={1.75} />
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
@@ -148,12 +147,12 @@ export default function DashboardPage() {
         </Card>
 
         {/* Card 2: Functional Rate */}
-        <Card className="border-l-4 border-l-emerald-600">
+        <Card className="border-l-4 border-l-[#02502a]">
           <CardContent className="p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Functional Rate</span>
-              <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <Gauge className="w-5 h-5" />
+              <div className="w-8 h-8 rounded-md bg-emerald-50 text-[#02502a] flex items-center justify-center border border-emerald-200/80">
+                <Gauge className="w-4 h-4" strokeWidth={1.75} />
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
@@ -176,8 +175,8 @@ export default function DashboardPage() {
           <CardContent className="p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Open Faults</span>
-              <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
-                <CircleAlert className="w-5 h-5" />
+              <div className="w-8 h-8 rounded-md bg-amber-50 text-amber-700 flex items-center justify-center border border-amber-200/80">
+                <CircleAlert className="w-4 h-4" strokeWidth={1.75} />
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
@@ -198,8 +197,8 @@ export default function DashboardPage() {
           <CardContent className="p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Overdue Maintenance</span>
-              <div className="w-9 h-9 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
-                <Wrench className="w-5 h-5" />
+              <div className="w-8 h-8 rounded-md bg-rose-50 text-rose-700 flex items-center justify-center border border-rose-200/80">
+                <Wrench className="w-4 h-4" strokeWidth={1.75} />
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2">

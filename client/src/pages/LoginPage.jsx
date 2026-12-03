@@ -5,10 +5,7 @@ import {
   Eye,
   EyeOff,
   LockKeyhole,
-  MapPin,
   ShieldCheck,
-  Waves,
-  Wrench,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -51,55 +48,71 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Background ambient lighting */}
-      <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-950 to-brand-950 pointer-events-none" />
-      <div className="absolute top-0 right-1/4 w-96 h-96 bg-brand-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="min-h-screen bg-[#011a40] flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative">
+      {/* Subtle institutional pattern */}
+      <div
+        className="absolute inset-0 opacity-10 pointer-events-none"
+        style={{
+          backgroundImage: 'radial-gradient(circle at 1px 1px, #60a5fa 1px, transparent 0)',
+          backgroundSize: '24px 24px',
+        }}
+      />
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center p-3 rounded-2xl bg-gradient-to-tr from-brand-600 to-brand-500 shadow-xl shadow-brand-500/20 mb-3">
-            <Waves className="w-8 h-8 text-white" />
+        {/* Authentic DRIP Department Brand Header */}
+        <div className="text-center mb-7">
+          <div className="flex justify-center mb-3">
+            <img
+              src="/drip-logo-dark.png"
+              alt="DRIP — Department Reporting and Irrigation Performance"
+              className="h-20 w-auto object-contain drop-shadow"
+            />
           </div>
-          <h2 className="text-3xl font-extrabold tracking-tight text-white">
-            DRIP Operations Portal
-          </h2>
-          <p className="mt-1 text-xs text-slate-400 font-medium">
-            Department Reporting &amp; Irrigation Performance
+          <p className="text-xs text-blue-200/80 font-medium tracking-wide">
+            Every scheme. Every drop. On record.
           </p>
         </div>
 
         {notice && (
-          <div className="mb-4 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <div className="mb-4 p-3.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-xs flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={1.75} />
             <span>{notice}</span>
           </div>
         )}
 
         {error && (
-          <div className="mb-4 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+          <div className="mb-4 p-3.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" strokeWidth={1.75} />
             <span>{error}</span>
           </div>
         )}
 
-        <div className="bg-white/95 backdrop-blur-md py-8 px-6 shadow-2xl rounded-2xl sm:px-10 border border-white/20">
+        <div className="bg-white py-8 px-6 shadow-xl rounded-xl sm:px-8 border border-slate-200">
+          <div className="mb-5 pb-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Sign In</h2>
+              <p className="text-xs text-slate-500 mt-0.5">Government operations access</p>
+            </div>
+            <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-600">
+              <LockKeyhole className="w-4 h-4" strokeWidth={1.75} />
+            </div>
+          </div>
+
           <form onSubmit={submit} className="space-y-4">
             {challengeToken ? (
               <div className="space-y-4">
                 <div className="text-center">
-                  <div className="w-12 h-12 bg-brand-50 rounded-full flex items-center justify-center mx-auto text-brand-600 mb-2">
-                    <ShieldCheck className="w-6 h-6" />
+                  <div className="w-10 h-10 bg-blue-50 rounded-lg border border-blue-200 flex items-center justify-center mx-auto text-[#01275f] mb-2">
+                    <ShieldCheck className="w-5 h-5" strokeWidth={1.75} />
                   </div>
-                  <h3 className="text-sm font-bold text-slate-900">Two-Factor Authentication</h3>
+                  <h3 className="text-sm font-bold text-slate-900">Two-Factor Verification</h3>
                   <p className="text-xs text-slate-500 mt-1">
                     Enter the 6-digit verification code from your authenticator application.
                   </p>
                 </div>
 
                 <div>
-                  <label htmlFor="two-factor-code" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  <label htmlFor="two-factor-code" className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Security Code
                   </label>
                   <input
@@ -110,43 +123,43 @@ export default function LoginPage() {
                     pattern="[0-9]{6}"
                     maxLength={6}
                     required
-                    autoFocus
                     value={code}
                     onChange={event => setCode(event.target.value.replace(/\D/g, ''))}
-                    className="w-full text-center tracking-[0.5em] text-xl font-bold py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
                     placeholder="000000"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-center tracking-[0.5em] font-mono text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f]"
                   />
                 </div>
 
-                <Button
-                  variant="primary"
-                  type="submit"
-                  size="md"
-                  className="w-full"
-                  loading={submitting}
-                >
-                  Verify &amp; Continue
-                </Button>
-
-                <div className="text-center">
+                <div className="pt-2 flex flex-col gap-2">
+                  <Button
+                    variant="primary"
+                    type="submit"
+                    size="md"
+                    className="w-full bg-[#01275f] hover:bg-[#07387c]"
+                    loading={submitting}
+                  >
+                    Verify &amp; Continue
+                  </Button>
                   <button
                     type="button"
                     onClick={() => { setChallengeToken(''); setCode(''); setError(''); }}
-                    className="text-xs text-slate-500 hover:text-slate-800 font-semibold"
+                    className="text-xs text-slate-500 hover:text-slate-800 text-center py-1 cursor-pointer"
                   >
-                    Return to credentials login
+                    Back to credentials
                   </button>
                 </div>
               </div>
             ) : (
               <>
                 <Input
+                  label="Work Username or Email"
                   id="identifier"
-                  label="Username or Email"
+                  name="identifier"
                   type="text"
                   autoComplete="username"
                   autoCapitalize="none"
                   required
+                  maxLength={254}
                   value={identifier}
                   onChange={event => setIdentifier(event.target.value)}
                   placeholder="e.g. officer@drip.gov"
@@ -154,10 +167,10 @@ export default function LoginPage() {
 
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label htmlFor="password" className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    <label htmlFor="password" className="block text-xs font-semibold text-slate-700">
                       Password
                     </label>
-                    <Link to="/forgot-password" className="text-xs font-semibold text-brand-600 hover:text-brand-700">
+                    <Link to="/forgot-password" className="text-xs font-semibold text-[#0d59a8] hover:text-[#01275f]">
                       Forgot password?
                     </Link>
                   </div>
@@ -170,8 +183,8 @@ export default function LoginPage() {
                       required
                       value={password}
                       onChange={event => setPassword(event.target.value)}
-                      placeholder="Enter account password"
-                      className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 pr-10 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+                      placeholder="Enter your password"
+                      className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 pr-10 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f]"
                     />
                     <button
                       type="button"
@@ -179,7 +192,7 @@ export default function LoginPage() {
                       className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                     >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      {showPassword ? <EyeOff className="w-4 h-4" strokeWidth={1.75} /> : <Eye className="w-4 h-4" strokeWidth={1.75} />}
                     </button>
                   </div>
                 </div>
@@ -189,24 +202,24 @@ export default function LoginPage() {
                     variant="primary"
                     type="submit"
                     size="md"
-                    className="w-full"
+                    className="w-full bg-[#01275f] hover:bg-[#07387c]"
                     loading={submitting}
                   >
-                    Sign In to DRIP
+                    Sign In to Portal
                   </Button>
                 </div>
               </>
             )}
           </form>
 
-          <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-center gap-2 text-slate-400 text-xs">
-            <LockKeyhole className="w-3.5 h-3.5 text-slate-400" />
-            <span>Authorized Personnel Only · 256-bit TLS Encrypted</span>
+          <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-center gap-2 text-slate-500 text-[11px]">
+            <ShieldCheck className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.75} />
+            <span>Authorized Department Personnel · 256-bit TLS Encrypted</span>
           </div>
         </div>
 
-        <p className="mt-6 text-center text-xs text-slate-500">
-          &copy; 2026 Department Reporting &amp; Irrigation Performance. All rights reserved.
+        <p className="mt-6 text-center text-[11px] text-blue-200/60">
+          Department Reporting and Irrigation Performance
         </p>
       </div>
     </div>
