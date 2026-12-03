@@ -35,3 +35,16 @@ export async function getMapData(req,res){
   const schemes=await Scheme.findAll({...filter,where:{...filter.where,gps_lat:{[Op.ne]:null},gps_lng:{[Op.ne]:null}},attributes:['id','name','gps_lat','gps_lng','status','hectares','farmer_count','water_source','year_established']});
   res.set('Cache-Control','no-store').json(schemes.filter(s=>Math.abs(Number(s.gps_lat))<=90&&Math.abs(Number(s.gps_lng))<=180).map(s=>({id:s.id,name:s.name,gpsLat:s.gps_lat,gpsLng:s.gps_lng,status:s.status,hectares:s.hectares,farmerCount:s.farmer_count,waterSource:s.water_source,yearEstablished:s.year_established,District:s.District})));
 }
+
+export async function getHistoricalBaseline(req,res) {
+  const { historicalSummary } = await import('../utils/historicalMetrics.js');
+  const { QueryTypes } = await import('sequelize');
+  const { province, year } = req.query;
+  if ((province!==undefined && (typeof province!=='string'||province.length>100)) || (year!==undefined && (typeof year!=='string'||!/^\d{4}$/.test(year)))) return res.status(400).json({error:'Invalid historical filter'});
+  res.set('Cache-Control','no-store');
+  if (!await sequelize.getQueryInterface().tableExists('drip_operational_baselines')) return res.json({imported:false});
+  const rows=await sequelize.query('SELECT province, locality, survey_date, payload FROM drip_operational_baselines',{type:QueryTypes.SELECT});
+  const normalized=rows.map(r=>({...r,survey_date:r.survey_date instanceof Date?r.survey_date.toISOString().slice(0,10):r.survey_date}));
+  const filtered=normalized.filter(r=>(!province||r.province===province)&&(!year||String(r.survey_date||'').slice(0,4)===year));
+  return res.json({imported:true,source:'IRRIGATION DATA.xlsx',availableProvinces:[...new Set(normalized.map(r=>r.province))].sort(),availableYears:[...new Set(normalized.map(r=>String(r.survey_date||'').slice(0,4)).filter(Boolean))].sort(),...historicalSummary(filtered)});
+}
