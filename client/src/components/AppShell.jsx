@@ -19,11 +19,11 @@ const navigation = [
   { label: 'Scheme Register', icon: Waves, to: '/schemes', ready: true },
   { label: 'Equipment', icon: Wrench, to: '/equipment', ready: true },
   { label: 'Inspections', icon: ClipboardCheck, to: '/inspections', ready: true },
-  { label: 'Fault Reporting', icon: CircleAlert },
-  { label: 'Maintenance', icon: MapPinned },
-  { label: 'Reports', icon: FileBarChart },
+  { label: 'Fault Reporting', icon: CircleAlert, to: '/faults', ready: true },
+  { label: 'Maintenance', icon: MapPinned, to: '/maintenance', ready: true, roles: ['Admin','Manager','Officer','Technician'] },
+  { label: 'Reports', icon: FileBarChart, to: '/reports', ready: true, roles: ['Admin','Manager','Officer'] },
   { label: 'User Management', icon: UsersRound, to: '/users', ready: true, admin: true },
-  { label: 'Audit Logs', icon: ShieldCheck },
+  { label: 'Audit Logs', icon: ShieldCheck, to: '/audit', ready: true, roles: ['Admin','Manager'] },
 ];
 
 export default function AppShell() {
@@ -47,7 +47,7 @@ export default function AppShell() {
     }
   }
 
-  const visibleNavigation = navigation.filter(item => !item.admin || user?.role === 'Admin');
+  const visibleNavigation = navigation.filter(item => (!item.admin || user?.role === 'Admin') && (!item.roles || item.roles.includes(user?.role)));
 
   return (
     <div className="application">
@@ -82,7 +82,7 @@ export default function AppShell() {
         <header className="topbar">
           <div className="breadcrumb"><span>DRIP</span><span className="breadcrumb-slash">/</span><span>Department operations</span></div>
           <div className="topbar-actions">
-            <button className="icon-button notification-button" type="button" aria-label="Notifications (coming soon)" title="Notifications are planned for a future milestone">
+            <button className="icon-button notification-button" type="button" aria-label="Notifications" title="Notifications" onClick={() => navigate("/notifications")}>
               <Bell size={19} />
               <span className="notification-dot" />
             </button>
