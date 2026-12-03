@@ -1,5 +1,6 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import OperationsPage from './pages/OperationsPage.jsx';
 import AppShell from './components/AppShell.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import EquipmentPage from './pages/EquipmentPage.jsx';
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="/schemes" element={<SchemeRegisterPage />} />
           <Route path="/equipment" element={<EquipmentPage />} />
           <Route path="/inspections" element={<InspectionsPage />} />
+          {["faults","maintenance","reports","audit","notifications"].map(kind => <Route key={kind} path={"/"+kind} element={<OperationsPage key={kind} kind={kind} />} />)}
           <Route element={<AdministratorRoute />}>
             <Route path="/users" element={<UserManagementPage />} />
           </Route>
