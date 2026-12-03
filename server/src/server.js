@@ -27,15 +27,35 @@ async function start() {
       await sequelize.close();
       process.exitCode = 1;
     });
-    server.once('listening', () => console.log('DRIP API running on port ' + port));
+    let overdueTimer, overdueRunning;
+    const checkOverdue = async () => {
+      if (closing || overdueRunning) return;
+      overdueRunning = (async () => {
+        try {
+          const { runOverdueCheck } = await import('./controllers/maintenanceController.js');
+          const count = await runOverdueCheck();
+          if (count) console.log('Maintenance tasks marked overdue: ' + count);
+        } catch (error) { console.error('Overdue maintenance check failed:', error.message); }
+      })();
+      try { await overdueRunning; } finally { overdueRunning = undefined; }
+    };
+    server.once('listening', () => {
+      console.log('DRIP API running on port ' + port);
+      if (production && process.env.MAINTENANCE_MONITOR !== 'false') {
+        overdueTimer = setInterval(checkOverdue, 60 * 60 * 1000);
+        overdueTimer.unref();
+        void checkOverdue();
+      }
+    });
     let closing = false;
     const shutdown = () => {
       if (closing) return;
       closing = true;
+      clearInterval(overdueTimer);
       const timeout = setTimeout(() => process.exit(1), 10000);
       timeout.unref();
       server.close(async () => {
-        try { await sequelize.close(); } finally { clearTimeout(timeout); process.exit(0); }
+        try { await overdueRunning; await sequelize.close(); } finally { clearTimeout(timeout); process.exit(0); }
       });
     };
     process.once('SIGINT', shutdown);
