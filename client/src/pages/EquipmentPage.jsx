@@ -11,7 +11,7 @@ import {
   RefreshCw,
   Search,
   Settings2,
-  Waves,
+  Droplets,
   Wrench,
   X,
   Zap,
@@ -392,7 +392,7 @@ export default function EquipmentPage() {
                     </td>
                     <td className="px-6 py-3.5 font-medium text-slate-700">
                       <div className="flex items-center gap-1.5">
-                        <Waves className="w-3.5 h-3.5 text-brand-500 shrink-0" />
+                        <Droplets className="w-3.5 h-3.5 text-[#0d59a8] shrink-0" strokeWidth={1.75} />
                         <span>{item.scheme?.name || 'Unassigned'}</span>
                       </div>
                       <div className="text-[10px] text-slate-400 pl-5">

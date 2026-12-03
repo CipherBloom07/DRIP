@@ -14,7 +14,7 @@ import {
   Trash2,
   Upload,
   User,
-  Waves,
+  Droplets,
   X,
 } from 'lucide-react';
 import api from '../api.js';
@@ -357,7 +357,7 @@ export default function InspectionsPage() {
                     </td>
                     <td className="px-6 py-3.5 font-medium text-slate-700">
                       <div className="flex items-center gap-1.5 font-semibold text-slate-800">
-                        <Waves className="w-3.5 h-3.5 text-brand-500 shrink-0" />
+                        <Droplets className="w-3.5 h-3.5 text-[#0d59a8] shrink-0" strokeWidth={1.75} />
                         <span>{insp.scheme?.name || 'Unknown Scheme'}</span>
                       </div>
                       <div className="text-[10px] text-slate-400 pl-5">

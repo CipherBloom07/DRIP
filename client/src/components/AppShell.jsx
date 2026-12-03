@@ -5,16 +5,15 @@ import {
   ChevronDown,
   CircleAlert,
   ClipboardCheck,
+  Droplets,
   FileBarChart,
   LayoutDashboard,
   LogOut,
   MapPinned,
   Menu,
   ShieldCheck,
-  Sparkles,
   User,
-  UsersRound,
-  Waves,
+  Users,
   Wrench,
   X,
 } from 'lucide-react';
@@ -31,21 +30,30 @@ const roleLabels = {
 };
 
 const navigation = [
-  { section: 'OPERATIONS', items: [
-    { label: 'Dashboard', icon: LayoutDashboard, to: '/dashboard', ready: true },
-    { label: 'Scheme Register', icon: Waves, to: '/schemes', ready: true },
-    { label: 'Equipment Inventory', icon: Wrench, to: '/equipment', ready: true },
-    { label: 'Field Inspections', icon: ClipboardCheck, to: '/inspections', ready: true },
-  ]},
-  { section: 'MANAGEMENT', items: [
-    { label: 'Fault Reporting', icon: CircleAlert, ready: false, badge: 'Phase 2' },
-    { label: 'Maintenance Schedule', icon: MapPinned, ready: false, badge: 'Phase 2' },
-    { label: 'Department Reports', icon: FileBarChart, ready: false, badge: 'Phase 2' },
-  ]},
-  { section: 'ADMINISTRATION', items: [
-    { label: 'User Management', icon: UsersRound, to: '/users', ready: true, admin: true },
-    { label: 'Audit Logs', icon: ShieldCheck, ready: false, badge: 'Secured' },
-  ]},
+  {
+    section: 'OPERATIONS',
+    items: [
+      { label: 'Dashboard', icon: LayoutDashboard, to: '/dashboard', ready: true },
+      { label: 'Scheme Register', icon: Droplets, to: '/schemes', ready: true },
+      { label: 'Equipment Inventory', icon: Wrench, to: '/equipment', ready: true },
+      { label: 'Field Inspections', icon: ClipboardCheck, to: '/inspections', ready: true },
+    ],
+  },
+  {
+    section: 'MANAGEMENT',
+    items: [
+      { label: 'Fault Reporting', icon: CircleAlert, ready: false },
+      { label: 'Maintenance Schedule', icon: MapPinned, ready: false },
+      { label: 'Department Reports', icon: FileBarChart, ready: false },
+    ],
+  },
+  {
+    section: 'ADMINISTRATION',
+    items: [
+      { label: 'User Management', icon: Users, to: '/users', ready: true, admin: true },
+      { label: 'Audit Logs', icon: ShieldCheck, ready: false },
+    ],
+  },
 ];
 
 export default function AppShell() {
@@ -95,14 +103,14 @@ export default function AppShell() {
 
       {/* Sidebar Navigation */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-slate-900 text-slate-300 flex flex-col transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 border-r border-slate-800 ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#011a40] text-slate-300 flex flex-col transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 border-r border-[#082a5c] ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Brand Area */}
-        <div className="h-16 px-6 border-b border-slate-800 flex items-center justify-between">
-          <NavLink to="/dashboard" className="flex items-center gap-2.5">
-            <Logo dark showTagline />
+        <div className="h-16 px-5 border-b border-[#082a5c] flex items-center justify-between">
+          <NavLink to="/dashboard" className="flex items-center">
+            <Logo dark height={34} />
           </NavLink>
           <button
             type="button"
@@ -114,18 +122,18 @@ export default function AppShell() {
         </div>
 
         {/* Navigation Items */}
-        <div className="flex-1 overflow-y-auto px-4 py-5 space-y-6">
+        <div className="flex-1 overflow-y-auto px-3.5 py-5 space-y-6">
           {navigation.map((group) => {
             const visibleItems = group.items.filter(item => !item.admin || user?.role === 'Admin');
             if (visibleItems.length === 0) return null;
 
             return (
               <div key={group.section}>
-                <div className="px-3 mb-2 text-[10px] font-bold tracking-widest text-slate-400 uppercase">
+                <div className="px-3 mb-2 text-[10px] font-bold tracking-widest text-slate-400/80 uppercase font-mono">
                   {group.section}
                 </div>
                 <div className="space-y-1">
-                  {visibleItems.map(({ label, icon: Icon, to, ready, badge }) => {
+                  {visibleItems.map(({ label, icon: Icon, to, ready }) => {
                     if (ready && to) {
                       return (
                         <NavLink
@@ -133,14 +141,14 @@ export default function AppShell() {
                           to={to}
                           onClick={() => setMobileMenuOpen(false)}
                           className={({ isActive }) =>
-                            `flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
+                            `flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
                               isActive
-                                ? 'bg-brand-600 text-white shadow-sm shadow-brand-500/30'
-                                : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                                ? 'bg-[#01275f] text-white shadow-xs border-l-2 border-l-[#0982d8] font-semibold'
+                                : 'text-slate-300 hover:text-white hover:bg-white/5'
                             }`
                           }
                         >
-                          <Icon className="w-4 h-4 shrink-0" />
+                          <Icon className="w-4 h-4 shrink-0 text-slate-300" strokeWidth={1.75} />
                           <span className="flex-1">{label}</span>
                         </NavLink>
                       );
@@ -149,17 +157,13 @@ export default function AppShell() {
                     return (
                       <div
                         key={label}
-                        className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-500 cursor-not-allowed select-none"
+                        className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-500 cursor-not-allowed select-none opacity-60"
                       >
                         <div className="flex items-center gap-3">
-                          <Icon className="w-4 h-4 shrink-0 text-slate-600" />
+                          <Icon className="w-4 h-4 shrink-0 text-slate-500" strokeWidth={1.75} />
                           <span>{label}</span>
                         </div>
-                        {badge && (
-                          <span className="px-1.5 py-0.5 text-[9px] font-semibold tracking-wider uppercase rounded bg-slate-800 text-slate-400 border border-slate-700">
-                            {badge}
-                          </span>
-                        )}
+                        <span className="text-[10px] text-slate-500 font-mono">Soon</span>
                       </div>
                     );
                   })}
@@ -170,18 +174,18 @@ export default function AppShell() {
         </div>
 
         {/* Sidebar Footer & System Status */}
-        <div className="p-4 border-t border-slate-800 bg-slate-950/40">
-          <div className="flex items-center justify-between text-[11px] text-slate-400 px-2 mb-3">
+        <div className="p-3.5 border-t border-[#082a5c] bg-[#001433]">
+          <div className="flex items-center justify-between text-[11px] text-slate-400 px-1 mb-2.5">
             <span className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
               <span>DRIP Database Live</span>
             </span>
             <span className="font-mono text-[10px] text-slate-500">v1.2.0</span>
           </div>
 
-          <div className="p-2.5 rounded-lg bg-slate-800/60 border border-slate-700/60 flex items-center justify-between">
+          <div className="p-2 rounded-lg bg-[#01275f]/60 border border-[#082a5c] flex items-center justify-between">
             <div className="flex items-center gap-2.5 overflow-hidden">
-              <div className="w-7 h-7 rounded-full bg-brand-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+              <div className="w-7 h-7 rounded-md bg-[#01275f] text-white font-bold text-xs flex items-center justify-center shrink-0 border border-white/20">
                 {userInitials}
               </div>
               <div className="overflow-hidden">
@@ -196,7 +200,7 @@ export default function AppShell() {
               title="Sign Out"
               className="text-slate-400 hover:text-rose-400 p-1.5 rounded transition-colors"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-4 h-4" strokeWidth={1.75} />
             </button>
           </div>
         </div>
@@ -205,7 +209,7 @@ export default function AppShell() {
       {/* Main Workspace View */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header */}
-        <header className="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur-md border-b border-slate-200/90 px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+        <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-4 sm:px-6 lg:px-8 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <button
               type="button"
@@ -225,8 +229,8 @@ export default function AppShell() {
 
           {/* Top Actions & Profile Dropdown */}
           <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded-full text-xs font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-[#02502a] border border-emerald-200/80 rounded-full text-xs font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
               <span>All Systems Operational</span>
             </div>
 
@@ -236,7 +240,7 @@ export default function AppShell() {
                 onClick={() => setProfileOpen(!profileOpen)}
                 className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
               >
-                <div className="w-8 h-8 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center border border-slate-700">
+                <div className="w-8 h-8 rounded-md bg-[#01275f] text-white font-bold text-xs flex items-center justify-center border border-slate-300">
                   {userInitials}
                 </div>
                 <div className="hidden md:block text-left text-xs">
@@ -260,11 +264,11 @@ export default function AppShell() {
                   </div>
                   <div className="py-1">
                     <NavLink to="/dashboard" className="flex items-center gap-2 px-4 py-2 text-slate-700 hover:bg-slate-50">
-                      <LayoutDashboard className="w-4 h-4 text-slate-400" />
+                      <LayoutDashboard className="w-4 h-4 text-slate-400" strokeWidth={1.75} />
                       <span>Executive Overview</span>
                     </NavLink>
                     <NavLink to="/schemes" className="flex items-center gap-2 px-4 py-2 text-slate-700 hover:bg-slate-50">
-                      <Waves className="w-4 h-4 text-slate-400" />
+                      <Droplets className="w-4 h-4 text-slate-400" strokeWidth={1.75} />
                       <span>Scheme Register</span>
                     </NavLink>
                   </div>
@@ -275,7 +279,7 @@ export default function AppShell() {
                       disabled={loggingOut}
                       className="w-full flex items-center gap-2 px-4 py-2 text-rose-600 hover:bg-rose-50 font-medium"
                     >
-                      <LogOut className="w-4 h-4" />
+                      <LogOut className="w-4 h-4" strokeWidth={1.75} />
                       <span>Sign Out of DRIP</span>
                     </button>
                   </div>

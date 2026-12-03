@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, CheckCircle2, Mail, Waves, LockKeyhole, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Mail, LockKeyhole, AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../api.js';
 import Button from '../components/ui/Button.jsx';
@@ -26,39 +26,63 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-950 to-brand-950 pointer-events-none" />
+    <div className="min-h-screen bg-[#011a40] flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative">
+      <div
+        className="absolute inset-0 opacity-10 pointer-events-none"
+        style={{
+          backgroundImage: 'radial-gradient(circle at 1px 1px, #60a5fa 1px, transparent 0)',
+          backgroundSize: '24px 24px',
+        }}
+      />
+
       <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center p-3 rounded-2xl bg-gradient-to-tr from-brand-600 to-brand-500 shadow-xl shadow-brand-500/20 mb-3">
-            <Waves className="w-8 h-8 text-white" />
+        <div className="text-center mb-7">
+          <div className="flex justify-center mb-3">
+            <img
+              src="/drip-logo-dark.png"
+              alt="DRIP"
+              className="h-20 w-auto object-contain drop-shadow"
+            />
           </div>
-          <h2 className="text-3xl font-extrabold tracking-tight text-white">
-            Reset Password
-          </h2>
-          <p className="mt-1 text-xs text-slate-400 font-medium">
-            We will send a secure verification token to your registered work email.
+          <p className="text-xs text-blue-200/80 font-medium tracking-wide">
+            Every scheme. Every drop. On record.
           </p>
         </div>
 
         {error && (
-          <div className="mb-4 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+          <div className="mb-4 p-3.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" strokeWidth={1.75} />
             <span>{error}</span>
           </div>
         )}
 
-        <div className="bg-white/95 backdrop-blur-md py-8 px-6 shadow-2xl rounded-2xl sm:px-10 border border-white/20">
+        <div className="bg-white py-8 px-6 shadow-xl rounded-xl sm:px-8 border border-slate-200">
+          <div className="mb-5 pb-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Reset Password</h2>
+              <p className="text-xs text-slate-500 mt-0.5">We will send a one-time verification link</p>
+            </div>
+            <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-600">
+              <Mail className="w-4 h-4" strokeWidth={1.75} />
+            </div>
+          </div>
+
           {message ? (
-            <div className="text-center space-y-4">
-              <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-6 h-6" />
+            <div className="space-y-4">
+              <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
+                <div className="flex items-center gap-2 font-bold mb-1 text-emerald-900">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" strokeWidth={1.75} />
+                  <span>Check your inbox</span>
+                </div>
+                <p>{message}</p>
+                <p className="mt-2 text-[11px] text-emerald-700/80 border-t border-emerald-200/60 pt-2">
+                  If testing locally, reset links also output to the local API server terminal.
+                </p>
               </div>
-              <h3 className="text-sm font-bold text-slate-900">Check Your Inbox</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">{message}</p>
+
               <div className="pt-2">
                 <Link to="/login">
-                  <Button variant="secondary" size="sm" className="w-full" icon={ArrowLeft}>
+                  <Button variant="secondary" size="md" className="w-full" icon={ArrowLeft}>
                     Return to Sign In
                   </Button>
                 </Link>
@@ -67,35 +91,41 @@ export default function ForgotPasswordPage() {
           ) : (
             <form onSubmit={submit} className="space-y-4">
               <Input
-                label="Department Work Email"
+                label="Government Work Email"
+                id="reset-email"
                 type="email"
+                autoComplete="email"
                 required
+                maxLength={254}
                 value={email}
                 onChange={event => setEmail(event.target.value)}
-                placeholder="officer@drip.gov"
+                placeholder="name@department.gov"
               />
 
-              <div className="pt-2">
+              <div className="pt-2 space-y-2">
                 <Button
                   variant="primary"
                   type="submit"
                   size="md"
-                  className="w-full"
+                  className="w-full bg-[#01275f] hover:bg-[#07387c]"
                   loading={submitting}
                 >
-                  Send Recovery Link
+                  Send Reset Link
                 </Button>
-              </div>
 
-              <div className="text-center pt-2">
-                <Link to="/login" className="text-xs font-semibold text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1">
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Back to Sign In</span>
+                <Link to="/login" className="block text-center">
+                  <Button variant="ghost" size="sm" className="w-full text-slate-600" icon={ArrowLeft}>
+                    Back to Sign In
+                  </Button>
                 </Link>
               </div>
             </form>
           )}
         </div>
+
+        <p className="mt-6 text-center text-[11px] text-blue-200/60">
+          Department Reporting and Irrigation Performance
+        </p>
       </div>
     </div>
   );
