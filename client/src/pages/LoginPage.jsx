@@ -69,7 +69,7 @@ export default function LoginPage() {
             <img
               src="/drip-logo-dark.png"
               alt="DRIP — Department Reporting and Irrigation Performance"
-              className="h-20 w-auto object-contain drop-shadow"
+              className="h-28 sm:h-36 w-auto max-w-full object-contain drop-shadow"
             />
           </div>
           <p className="text-xs text-blue-200/80 font-medium tracking-wide">
