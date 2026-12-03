@@ -1,5 +1,5 @@
 import { Op } from 'sequelize';
-import { Fault, FaultStatusLog, FaultPart, Scheme, Equipment, User, Role, Notification, Photo } from '../models/index.js';
+import { Fault, FaultStatusLog, FaultPart, Scheme, Equipment, User, Role, Notification, Photo, sequelize } from '../models/index.js';
 import { logAction } from '../utils/audit.js';
 
 const VALID_TRANSITIONS = {
@@ -10,8 +10,8 @@ const VALID_TRANSITIONS = {
   'Closed': [],
 };
 
-async function notify(userId, type, message) {
-  await Notification.create({ user_id: userId, type, message });
+async function notify(userId, type, message, transaction) {
+  await Notification.create({ user_id: userId, type, message }, { transaction });
 }
 
 export async function listFaults(req, res) {
@@ -58,48 +58,57 @@ export async function createFault(req, res) {
 
 export async function assignFault(req, res) {
   const { assigned_to } = req.body;
-  const fault = await Fault.findByPk(req.params.id);
-  if (!fault) return res.status(404).json({ error: 'Fault not found' });
+  const result = await sequelize.transaction(async transaction => {
+  const fault = await Fault.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+  if (!fault) return { status: 404, body: { error: 'Fault not found' } };
   const from = fault.status;
-  if (!['Reported', 'Assigned'].includes(from)) return res.status(409).json({ error: 'Fault cannot be assigned in its current status' });
+  if (!['Reported', 'Assigned'].includes(from)) return { status: 409, body: { error: 'Fault cannot be assigned in its current status' } };
   const technician = await User.findOne({ where: { id: assigned_to || 0, is_active: true }, include: [{ model: Role, where: { name: 'Technician' } }] });
-  if (!technician) return res.status(400).json({ error: 'Select an active technician' });
-  await fault.update({ assigned_to, status: 'Assigned' });
-  await FaultStatusLog.create({ fault_id: fault.id, user_id: req.user.id, from_status: from, to_status: 'Assigned' });
-  await notify(assigned_to, 'fault_assigned', `You have been assigned a fault: ${fault.description.slice(0, 60)}`);
-  await logAction({ userId: req.user.id, entity: 'Fault', entityId: fault.id, action: 'assign', ip: req.ip });
-  res.json(fault);
+  if (!technician) return { status: 400, body: { error: 'Select an active technician' } };
+  await fault.update({ assigned_to, status: 'Assigned' }, { transaction });
+  await FaultStatusLog.create({ fault_id: fault.id, user_id: req.user.id, from_status: from, to_status: 'Assigned' }, { transaction });
+  await notify(assigned_to, 'fault_assigned', `You have been assigned a fault: ${fault.description.slice(0, 60)}`, transaction);
+  await logAction({ userId: req.user.id, entity: 'Fault', entityId: fault.id, action: 'assign', ip: req.ip, transaction });
+  return { status: 200, body: fault };
+  });
+  return res.status(result.status).json(result.body);
 }
 
 export async function updateFaultStatus(req, res) {
   const { status, comment } = req.body;
-  const fault = await Fault.findByPk(req.params.id);
-  if (!fault) return res.status(404).json({ error: 'Fault not found' });
+  const result = await sequelize.transaction(async transaction => {
+  const fault = await Fault.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+  if (!fault) return { status: 404, body: { error: 'Fault not found' } };
   const from = fault.status;
-  if (req.user.role === 'Technician' && fault.assigned_to !== req.user.id) return res.status(403).json({ error: 'Fault is not assigned to you' });
+  if (req.user.role === 'Technician' && fault.assigned_to !== req.user.id) return { status: 403, body: { error: 'Fault is not assigned to you' } };
   if (!VALID_TRANSITIONS[from]?.includes(status)) {
-    return res.status(400).json({ error: `Invalid transition from ${from} to ${status}` });
+    return { status: 400, body: { error: `Invalid transition from ${from} to ${status}` } };
   }
   if (status === 'Closed' && fault.reported_by !== req.user.id && !['Admin', 'Manager', 'Officer'].includes(req.user.role)) {
-    return res.status(403).json({ error: 'Only the reporter or a manager can close a fault' });
+    return { status: 403, body: { error: 'Only the reporter or a manager can close a fault' } };
   }
   const data = { status };
   if ((status === 'Resolved' || status === 'Closed') && !fault.resolved_date) data.resolved_date = new Date();
-  await fault.update(data);
-  await FaultStatusLog.create({ fault_id: fault.id, user_id: req.user.id, from_status: from, to_status: status, comment });
-  await logAction({ userId: req.user.id, entity: 'Fault', entityId: fault.id, action: 'status_change', before: { status: from }, after: { status }, ip: req.ip });
-  res.json(fault);
+  await fault.update(data, { transaction });
+  await FaultStatusLog.create({ fault_id: fault.id, user_id: req.user.id, from_status: from, to_status: status, comment }, { transaction });
+  await logAction({ userId: req.user.id, entity: 'Fault', entityId: fault.id, action: 'status_change', before: { status: from }, after: { status }, ip: req.ip, transaction });
+  return { status: 200, body: fault };
+  });
+  return res.status(result.status).json(result.body);
 }
 
 export async function addPart(req, res) {
   const { part_name, quantity, unit_cost } = req.body;
   if (typeof part_name !== 'string' || !part_name.trim() || part_name.length > 150 || !Number.isSafeInteger(Number(quantity)) || Number(quantity) < 1 || unit_cost == null || unit_cost === '' || !Number.isFinite(Number(unit_cost)) || Number(unit_cost) < 0) return res.status(400).json({ error: 'Valid part name, quantity and cost are required' });
-  const fault = await Fault.findByPk(req.params.id);
-  if (!fault) return res.status(404).json({ error: 'Fault not found' });
-  if (req.user.role === 'Technician' && fault.assigned_to !== req.user.id) return res.status(403).json({ error: 'Fault is not assigned to you' });
-  const part = await FaultPart.create({ part_name: part_name.trim(), quantity, unit_cost, fault_id: req.params.id });
-  const parts = await FaultPart.findAll({ where: { fault_id: req.params.id } });
+  const result = await sequelize.transaction(async transaction => {
+  const fault = await Fault.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+  if (!fault) return { status: 404, body: { error: 'Fault not found' } };
+  if (req.user.role === 'Technician' && fault.assigned_to !== req.user.id) return { status: 403, body: { error: 'Fault is not assigned to you' } };
+  const part = await FaultPart.create({ part_name: part_name.trim(), quantity, unit_cost, fault_id: req.params.id }, { transaction });
+  const parts = await FaultPart.findAll({ where: { fault_id: req.params.id }, transaction });
   const total = parts.reduce((s, p) => s + parseFloat(p.unit_cost) * p.quantity, 0);
-  await Fault.update({ total_cost: total }, { where: { id: req.params.id } });
-  res.status(201).json(part);
+  await Fault.update({ total_cost: total }, { where: { id: req.params.id }, transaction });
+  return { status: 201, body: part };
+  });
+  return res.status(result.status).json(result.body);
 }
