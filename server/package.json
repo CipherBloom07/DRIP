@@ -9,7 +9,9 @@
     "dev": "nodemon src/server.js",
     "migrate": "node migrations/run.js",
     "seed": "node seed.js",
-    "test": "node --test"
+    "test": "node --test",
+    "test:isolated": "node scripts/test-isolated.js",
+    "test:unit": "node --test test/security.test.js test/database-config.test.js test/operational-permissions.test.js test/production-config.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
