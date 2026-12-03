@@ -104,10 +104,12 @@ export async function addPart(req, res) {
   const fault = await Fault.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
   if (!fault) return { status: 404, body: { error: 'Fault not found' } };
   if (req.user.role === 'Technician' && fault.assigned_to !== req.user.id) return { status: 403, body: { error: 'Fault is not assigned to you' } };
+  if (fault.status === 'Closed') return { status: 409, body: { error: 'Closed faults cannot be modified' } };
   const part = await FaultPart.create({ part_name: part_name.trim(), quantity, unit_cost, fault_id: req.params.id }, { transaction });
   const parts = await FaultPart.findAll({ where: { fault_id: req.params.id }, transaction });
   const total = parts.reduce((s, p) => s + parseFloat(p.unit_cost) * p.quantity, 0);
   await Fault.update({ total_cost: total }, { where: { id: req.params.id }, transaction });
+  await logAction({ userId: req.user.id, entity: 'Fault', entityId: fault.id, action: 'add_part', after: { part_id: part.id, total_cost: total }, ip: req.ip, transaction });
   return { status: 201, body: part };
   });
   return res.status(result.status).json(result.body);
