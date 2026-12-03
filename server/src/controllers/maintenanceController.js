@@ -51,17 +51,19 @@ export async function completeTask(req, res) {
   return res.status(result.status).json(result.body);
 }
 
-// Daily job: mark overdue tasks and notify assignees
-export async function runOverdueCheck() {
-  const tasks = await MaintenanceTask.findAll({
-    where: { status: 'Pending', due_date: { [Op.lt]: new Date() } },
-    include: [{ model: Equipment, include: [Scheme] }],
-  });
-  for (const t of tasks) {
-    await t.update({ status: 'Overdue' });
-    if (t.assigned_to) {
-      await Notification.create({ user_id: t.assigned_to, type: 'overdue_maintenance', message: `Overdue maintenance: ${t.title}` });
-    }
+// Idempotent overdue processing; row locks prevent duplicate notifications.
+export async function runOverdueCheck(today = new Date().toISOString().slice(0,10)) {
+  const candidates = await MaintenanceTask.findAll({ attributes: ['id'], where: { status: 'Pending', due_date: { [Op.lt]: today } } });
+  let changed = 0;
+  for (const candidate of candidates) {
+    changed += await sequelize.transaction(async transaction => {
+      const task = await MaintenanceTask.findByPk(candidate.id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!task || task.status !== 'Pending' || task.due_date >= today) return 0;
+      await task.update({ status: 'Overdue' }, { transaction });
+      if (task.assigned_to) await Notification.create({ user_id: task.assigned_to, type: 'overdue_maintenance', message: `Overdue maintenance: ${task.title}` }, { transaction });
+      await logAction({ entity: 'MaintenanceTask', entityId: task.id, action: 'overdue', before: { status: 'Pending' }, after: { status: 'Overdue' }, transaction });
+      return 1;
+    });
   }
-  console.log(`Overdue check: ${tasks.length} tasks marked overdue`);
+  return changed;
 }
