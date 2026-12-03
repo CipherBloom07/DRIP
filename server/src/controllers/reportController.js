@@ -68,7 +68,7 @@ function sendReport(res, req, title, headers, rows, summary) {
     if (summary) autoTable(doc, { head: [summary[0]], body: summary.slice(1), startY: doc.lastAutoTable.finalY + 10 });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${title.replace(/ /g, '_')}.pdf"`);
-    return res.send(doc.output('arraybuffer'));
+    return res.send(Buffer.from(doc.output('arraybuffer')));
   }
   res.json({ title, headers, rows, summary });
 }
