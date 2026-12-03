@@ -1,4 +1,6 @@
 import express from 'express';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -27,6 +29,7 @@ import roleRoutes from './routes/roles.js';
 import locationRoutes from './routes/locations.js';
 
 const app = express();
+if (process.env.NODE_ENV === 'production') app.set('trust proxy', Number(process.env.TRUST_PROXY || 0));
 
 // Security headers
 app.use(helmet({
@@ -64,6 +67,17 @@ app.use('/api/technicians', technicianRoutes);
 // Serve uploaded photos
 app.use('/uploads', authenticate, requirePermission('inspection:view'), express.static(UPLOAD_DIR));
 
+if (process.env.NODE_ENV === 'production') {
+  const dist = fileURLToPath(new URL('../../client/dist/', import.meta.url));
+  app.use('/api', notFound);
+  app.use('/uploads', notFound);
+  app.use(express.static(dist, { index: false }));
+  app.get('*', (req, res, next) => {
+    if (!req.accepts('html') || path.extname(req.path)) return next();
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(path.join(dist, 'index.html'), error => { if (error) next(error); });
+  });
+}
 app.use(notFound);
 app.use(errorHandler);
 
