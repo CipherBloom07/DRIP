@@ -119,9 +119,9 @@ export default function AppShell() {
           }`}
         >
           {/* Official Brand Area */}
-          <div className="h-16 px-5 border-b border-[#082a5c] flex items-center justify-between bg-[#00173b]">
-            <NavLink to="/dashboard" className="flex items-center">
-              <Logo dark height={34} />
+          <div className="min-h-[112px] px-3 py-3 border-b border-[#082a5c] flex items-center justify-between bg-[#00173b]">
+            <NavLink to="/dashboard" className="flex items-center justify-center min-w-0 flex-1">
+              <Logo dark height={88} className="w-full justify-center" />
             </NavLink>
             <button
               type="button"
