@@ -32,7 +32,7 @@ export async function listFaults(req, res) {
 
 export async function getFault(req, res) {
   const fault = await Fault.findByPk(req.params.id, {
-    include: [Scheme, Equipment, { model: User, as: 'reporter' }, { model: User, as: 'technician' }, FaultPart, FaultStatusLog, Photo],
+    include: [Scheme, Equipment, { model: User, as: 'reporter', attributes: ['id', 'full_name'] }, { model: User, as: 'technician', attributes: ['id', 'full_name'] }, FaultPart, FaultStatusLog, Photo],
   });
   if (!fault) return res.status(404).json({ error: 'Fault not found' });
   res.json(fault);
@@ -40,6 +40,9 @@ export async function getFault(req, res) {
 
 export async function createFault(req, res) {
   const { scheme_id, equipment_id, priority, description } = req.body;
+  if (!Number.isSafeInteger(Number(scheme_id)) || Number(scheme_id) < 1 || !['Low', 'Medium', 'High', 'Critical'].includes(priority) || typeof description !== 'string' || !description.trim() || description.length > 5000) return res.status(400).json({ error: 'Valid scheme, priority and description are required' });
+  if (!await Scheme.findByPk(scheme_id)) return res.status(400).json({ error: 'Scheme not found' });
+  if (equipment_id && !await Equipment.findOne({ where: { id: equipment_id, scheme_id } })) return res.status(400).json({ error: 'Equipment does not belong to this scheme' });
   const fault = await Fault.create({
     scheme_id, equipment_id: equipment_id || null, reported_by: req.user.id,
     priority, description, reported_date: new Date(), status: 'Reported',
@@ -58,6 +61,9 @@ export async function assignFault(req, res) {
   const fault = await Fault.findByPk(req.params.id);
   if (!fault) return res.status(404).json({ error: 'Fault not found' });
   const from = fault.status;
+  if (!['Reported', 'Assigned'].includes(from)) return res.status(409).json({ error: 'Fault cannot be assigned in its current status' });
+  const technician = await User.findOne({ where: { id: assigned_to || 0, is_active: true }, include: [{ model: Role, where: { name: 'Technician' } }] });
+  if (!technician) return res.status(400).json({ error: 'Select an active technician' });
   await fault.update({ assigned_to, status: 'Assigned' });
   await FaultStatusLog.create({ fault_id: fault.id, user_id: req.user.id, from_status: from, to_status: 'Assigned' });
   await notify(assigned_to, 'fault_assigned', `You have been assigned a fault: ${fault.description.slice(0, 60)}`);
@@ -85,7 +91,10 @@ export async function updateFaultStatus(req, res) {
 }
 
 export async function addPart(req, res) {
-  const part = await FaultPart.create({ ...req.body, fault_id: req.params.id });
+  const { part_name, quantity, unit_cost } = req.body;
+  if (typeof part_name !== 'string' || !part_name.trim() || part_name.length > 150 || !Number.isSafeInteger(Number(quantity)) || Number(quantity) < 1 || unit_cost == null || unit_cost === '' || !Number.isFinite(Number(unit_cost)) || Number(unit_cost) < 0) return res.status(400).json({ error: 'Valid part name, quantity and cost are required' });
+  if (!await Fault.findByPk(req.params.id)) return res.status(404).json({ error: 'Fault not found' });
+  const part = await FaultPart.create({ part_name: part_name.trim(), quantity, unit_cost, fault_id: req.params.id });
   const parts = await FaultPart.findAll({ where: { fault_id: req.params.id } });
   const total = parts.reduce((s, p) => s + parseFloat(p.unit_cost) * p.quantity, 0);
   await Fault.update({ total_cost: total }, { where: { id: req.params.id } });
