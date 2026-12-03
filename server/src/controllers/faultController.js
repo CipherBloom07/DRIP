@@ -76,6 +76,7 @@ export async function updateFaultStatus(req, res) {
   const fault = await Fault.findByPk(req.params.id);
   if (!fault) return res.status(404).json({ error: 'Fault not found' });
   const from = fault.status;
+  if (req.user.role === 'Technician' && fault.assigned_to !== req.user.id) return res.status(403).json({ error: 'Fault is not assigned to you' });
   if (!VALID_TRANSITIONS[from]?.includes(status)) {
     return res.status(400).json({ error: `Invalid transition from ${from} to ${status}` });
   }
@@ -93,7 +94,9 @@ export async function updateFaultStatus(req, res) {
 export async function addPart(req, res) {
   const { part_name, quantity, unit_cost } = req.body;
   if (typeof part_name !== 'string' || !part_name.trim() || part_name.length > 150 || !Number.isSafeInteger(Number(quantity)) || Number(quantity) < 1 || unit_cost == null || unit_cost === '' || !Number.isFinite(Number(unit_cost)) || Number(unit_cost) < 0) return res.status(400).json({ error: 'Valid part name, quantity and cost are required' });
-  if (!await Fault.findByPk(req.params.id)) return res.status(404).json({ error: 'Fault not found' });
+  const fault = await Fault.findByPk(req.params.id);
+  if (!fault) return res.status(404).json({ error: 'Fault not found' });
+  if (req.user.role === 'Technician' && fault.assigned_to !== req.user.id) return res.status(403).json({ error: 'Fault is not assigned to you' });
   const part = await FaultPart.create({ part_name: part_name.trim(), quantity, unit_cost, fault_id: req.params.id });
   const parts = await FaultPart.findAll({ where: { fault_id: req.params.id } });
   const total = parts.reduce((s, p) => s + parseFloat(p.unit_cost) * p.quantity, 0);
