@@ -1,9 +1,32 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, CalendarDays, Eye, MapPin, Pencil, Plus, Search, Settings2, Wrench, X,
+  AlertTriangle,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Eye,
+  History,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings2,
+  Waves,
+  Wrench,
+  X,
+  Zap,
 } from 'lucide-react';
 import api from '../api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
+import Button from '../components/ui/Button.jsx';
+import Badge from '../components/ui/Badge.jsx';
+import { Card } from '../components/ui/Card.jsx';
+import Input from '../components/ui/Input.jsx';
+import Select from '../components/ui/Select.jsx';
+import Modal from '../components/ui/Modal.jsx';
+import SlideOver from '../components/ui/SlideOver.jsx';
+import Pagination from '../components/ui/Pagination.jsx';
+import EmptyState from '../components/ui/EmptyState.jsx';
 
 const TYPES = ['Pump', 'Motor', 'Canal', 'Pipe', 'Gate', 'Other'];
 const CONDITIONS = ['Good', 'Fair', 'Poor'];
@@ -18,10 +41,6 @@ const EMPTY_FORM = {
   installationDate: '',
   notes: '',
 };
-
-function conditionClass(condition) {
-  return `equipment-condition equipment-condition-${condition.toLowerCase()}`;
-}
 
 function buildPayload(form) {
   return {
@@ -94,7 +113,7 @@ export default function EquipmentPage() {
       } finally {
         if (active) setLoading(false);
       }
-    }, search ? 180 : 0);
+    }, search ? 200 : 0);
     return () => {
       active = false;
       clearTimeout(timer);
@@ -137,7 +156,6 @@ export default function EquipmentPage() {
     setError('');
     setServiceError('');
     setServiceFormOpen(false);
-    setDetail({ loading: true });
     try {
       const response = await api.get(`/equipment/${id}`);
       setDetail(response.data);
@@ -157,7 +175,7 @@ export default function EquipmentPage() {
       const creating = !editingEquipment;
       if (editingEquipment) {
         await api.put(`/equipment/${editingEquipment.id}`, payload);
-        setNotice('Equipment details updated.');
+        setNotice('Equipment details updated successfully.');
       } else {
         await api.post('/equipment', payload);
         setNotice('Equipment added to the register.');
@@ -182,7 +200,7 @@ export default function EquipmentPage() {
         description: serviceDescription.trim(),
       });
     } catch (requestError) {
-      setServiceError(requestError.response?.data?.error || 'Could not record this service activity.');
+      setServiceError(requestError.response?.data?.error || 'Could not record service activity.');
       setServiceSaving(false);
       return;
     }
@@ -190,12 +208,12 @@ export default function EquipmentPage() {
     setServiceDate(new Date().toISOString().slice(0, 10));
     setServiceDescription('');
     setServiceFormOpen(false);
-    setNotice('Service activity recorded.');
+    setNotice('Service activity logged.');
     try {
       const response = await api.get(`/equipment/${detail.equipment.id}`);
       setDetail(response.data);
     } catch {
-      setServiceError('Service was recorded, but the history could not be refreshed. Close and reopen the details to check it.');
+      setServiceError('Service was saved, but history could not refresh.');
     } finally {
       setServiceSaving(false);
     }
@@ -214,205 +232,417 @@ export default function EquipmentPage() {
   }
 
   return (
-    <div className="page-stack">
-      <div className="page-heading">
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
-          <div className="eyebrow">IRRIGATION ASSETS</div>
-          <h1>Equipment</h1>
-          <p>Track equipment assigned to irrigation schemes and record service activity.</p>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+              Equipment Inventory & Assets
+            </h1>
+            <Badge tone="blue" size="sm">{pagination.totalItems} Assets</Badge>
+          </div>
+          <p className="text-xs text-slate-500 mt-1">
+            Track mechanical pumps, electrical motors, pipe infrastructure, and maintenance logs.
+          </p>
         </div>
-        {canEdit && <button className="primary-button" type="button" onClick={openCreate}><Plus size={17} /> Add equipment</button>}
+
+        <div className="flex items-center gap-2">
+          {canEdit && (
+            <Button
+              variant="primary"
+              size="sm"
+              icon={Plus}
+              onClick={openCreate}
+            >
+              Add Equipment Asset
+            </Button>
+          )}
+        </div>
       </div>
 
-      {notice && <div className="success-banner" role="status">{notice}<button type="button" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={16} /></button></div>}
-      {error && <div className="form-alert page-alert" role="alert">{error}</div>}
+      {notice && (
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{notice}</span>
+          </div>
+          <button type="button" onClick={() => setNotice('')} className="text-emerald-500 hover:text-emerald-700">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
-      <section className="equipment-summary">
-        <div className="equipment-summary-icon"><Wrench size={20} /></div>
-        <div><strong>{loading ? '—' : new Intl.NumberFormat().format(pagination.totalItems)}</strong><span>Equipment in current results</span></div>
-        <span className="summary-limit">Live register · page {pagination.page} of {Math.max(pagination.totalPages, 1)}</span>
-      </section>
+      {error && (
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <button type="button" onClick={() => setError('')} className="text-rose-500 hover:text-rose-700">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
-      <section className="content-card equipment-register-card">
-        <div className="equipment-toolbar">
-          <label className="search-control">
-            <Search size={17} />
-            <input aria-label="Search equipment" type="search" placeholder="Search equipment or power source" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
-          </label>
-          <label className="filter-control"><span>Scheme</span>
-            <select aria-label="Filter equipment by scheme" value={schemeFilter} onChange={event => { setSchemeFilter(event.target.value); setPage(1); }}>
-              <option value="">All schemes</option>
-              {schemes.map(scheme => <option value={scheme.id} key={scheme.id}>{scheme.name}</option>)}
+      {/* Main Table Card with Toolbar */}
+      <Card>
+        <div className="p-4 bg-slate-50/75 border-b border-slate-200/80 flex flex-col lg:flex-row items-stretch lg:items-center gap-3 justify-between">
+          <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            {/* Search Input */}
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={e => { setSearch(e.target.value); setPage(1); }}
+                placeholder="Search equipment or serial..."
+                className="w-full pl-9 pr-4 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+              />
+            </div>
+
+            {/* Scheme Filter */}
+            <select
+              value={schemeFilter}
+              onChange={e => { setSchemeFilter(e.target.value); setPage(1); }}
+              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 max-w-xs"
+            >
+              <option value="">All Schemes</option>
+              {schemes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
-          </label>
-          <label className="filter-control"><span>Type</span>
-            <select aria-label="Filter equipment by type" value={typeFilter} onChange={event => { setTypeFilter(event.target.value); setPage(1); }}>
-              <option value="">All types</option>
-              {TYPES.map(type => <option key={type} value={type}>{type}</option>)}
+
+            {/* Type Filter */}
+            <select
+              value={typeFilter}
+              onChange={e => { setTypeFilter(e.target.value); setPage(1); }}
+              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+            >
+              <option value="">All Types</option>
+              {TYPES.map(t => <option key={t} value={t}>{t}</option>)}
             </select>
-          </label>
-          <label className="filter-control"><span>Condition</span>
-            <select aria-label="Filter equipment by condition" value={conditionFilter} onChange={event => { setConditionFilter(event.target.value); setPage(1); }}>
-              <option value="">All conditions</option>
-              {CONDITIONS.map(condition => <option key={condition} value={condition}>{condition}</option>)}
+
+            {/* Condition Filter */}
+            <select
+              value={conditionFilter}
+              onChange={e => { setConditionFilter(e.target.value); setPage(1); }}
+              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+            >
+              <option value="">All Conditions</option>
+              {CONDITIONS.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
-          </label>
+          </div>
+
           {(search || schemeFilter || typeFilter || conditionFilter) && (
-            <button type="button" className="clear-filters" onClick={resetFilters}>Clear filters</button>
+            <Button variant="ghost" size="xs" onClick={resetFilters} icon={X}>
+              Clear Filters
+            </Button>
           )}
         </div>
 
-        <div className="table-scroll equipment-table-scroll">
-          <table className="data-table equipment-table">
+        {/* Equipment Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr><th>Equipment</th><th>Scheme / location</th><th>Type</th><th>Power source</th><th>Condition</th><th>Installed</th><th><span className="sr-only">Actions</span></th></tr>
+              <tr className="bg-slate-50/50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
+                <th className="px-6 py-3">Asset Name & Type</th>
+                <th className="px-6 py-3">Irrigation Scheme</th>
+                <th className="px-6 py-3">Power Source</th>
+                <th className="px-6 py-3">Condition</th>
+                <th className="px-6 py-3">Installed</th>
+                <th className="px-6 py-3 text-right">Actions</th>
+              </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr><td className="table-message" colSpan="7">Loading equipment register…</td></tr>
-              ) : equipment.length === 0 ? (
-                <tr><td colSpan="7">
-                  <div className="equipment-empty">
-                    <span className="empty-icon"><Wrench size={23} /></span>
-                    <strong>{search || schemeFilter || typeFilter || conditionFilter ? 'No matching equipment' : 'No equipment registered yet'}</strong>
-                    <span>{search || schemeFilter || typeFilter || conditionFilter ? 'Try another search or clear the current filters.' : 'Add equipment to a scheme to begin the register.'}</span>
-                    {canEdit && !search && !schemeFilter && !typeFilter && !conditionFilter && <button className="secondary-button" type="button" onClick={openCreate}><Plus size={15} /> Add the first equipment record</button>}
-                  </div>
-                </td></tr>
-              ) : equipment.map(item => (
-                <tr key={item.id}>
-                  <td>
-                    <div className="equipment-name-cell">
-                      <span className="equipment-row-icon"><Wrench size={15} /></span>
-                      <span><strong>{item.name}</strong><small>{item.powerSource || item.type}</small></span>
-                    </div>
-                  </td>
-                  <td>
-                    <span className="equipment-scheme-name">{item.scheme?.name || 'Scheme unavailable'}</span>
-                    <small className="equipment-location">{item.scheme?.district?.name || 'District unavailable'}{item.scheme?.district?.province?.name ? ` · ${item.scheme.district.province.name}` : ''}</small>
-                  </td>
-                  <td>{item.type}</td>
-                  <td>{item.powerSource || '—'}</td>
-                  <td><span className={conditionClass(item.condition)}><span />{item.condition}</span></td>
-                  <td>{item.installationDate || '—'}</td>
-                  <td>
-                    <div className="row-actions">
-                      <button type="button" className="row-action" aria-label={`View ${item.name}`} title="View equipment" onClick={() => showDetails(item.id)}><Eye size={16} /></button>
-                      {canEdit && <button type="button" className="row-action" aria-label={`Edit ${item.name}`} title="Edit equipment" onClick={() => openEdit(item)}><Pencil size={16} /></button>}
-                    </div>
+                <tr>
+                  <td colSpan="6" className="p-12 text-center text-slate-400">
+                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-brand-600" />
+                    <span>Loading equipment catalog...</span>
                   </td>
                 </tr>
-              ))}
+              ) : equipment.length === 0 ? (
+                <tr>
+                  <td colSpan="6" className="p-8">
+                    <EmptyState
+                      icon={Wrench}
+                      title="No equipment records found"
+                      description="No assets match the selected filters or search keywords."
+                      actionLabel={canEdit ? "Add Equipment" : undefined}
+                      onAction={openCreate}
+                    />
+                  </td>
+                </tr>
+              ) : (
+                equipment.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50/70 transition-colors group">
+                    <td className="px-6 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                          <Wrench className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <div className="font-bold text-slate-900 group-hover:text-brand-600 transition-colors">
+                            {item.name}
+                          </div>
+                          <div className="text-[11px] text-slate-400 font-medium">
+                            Type: {item.type}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-3.5 font-medium text-slate-700">
+                      <div className="flex items-center gap-1.5">
+                        <Waves className="w-3.5 h-3.5 text-brand-500 shrink-0" />
+                        <span>{item.scheme?.name || 'Unassigned'}</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 pl-5">
+                        {item.scheme?.district?.name || ''}
+                      </div>
+                    </td>
+                    <td className="px-6 py-3.5 text-slate-600">
+                      {item.powerSource ? (
+                        <span className="flex items-center gap-1">
+                          <Zap className="w-3 h-3 text-amber-500" />
+                          <span>{item.powerSource}</span>
+                        </span>
+                      ) : '—'}
+                    </td>
+                    <td className="px-6 py-3.5">
+                      <Badge tone={item.condition}>{item.condition}</Badge>
+                    </td>
+                    <td className="px-6 py-3.5 text-slate-600">
+                      {item.installationDate || '—'}
+                    </td>
+                    <td className="px-6 py-3.5 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => showDetails(item.id)}
+                          className="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors"
+                          title="View Details & Service History"
+                        >
+                          <History className="w-4 h-4" />
+                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => openEdit(item)}
+                            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+                            title="Edit Asset"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
-        <div className="equipment-table-footer">
-          <span>{loading ? 'Loading…' : `${equipment.length} shown · ${new Intl.NumberFormat().format(pagination.totalItems)} total`}</span>
-          <div className="pagination-controls">
-            <button className="secondary-button" type="button" aria-label="Previous page" disabled={page <= 1 || loading} onClick={() => setPage(current => current - 1)}><ArrowLeft size={15} /> Previous</button>
-            <span>Page {page} / {Math.max(pagination.totalPages, 1)}</span>
-            <button className="secondary-button" type="button" aria-label="Next page" disabled={loading || page >= pagination.totalPages} onClick={() => setPage(current => current + 1)}>Next <ArrowRight size={15} /></button>
-          </div>
-        </div>
-      </section>
 
-      {formOpen && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setFormOpen(false); }}>
-          <section className="equipment-modal" role="dialog" aria-modal="true" aria-labelledby="equipment-modal-title">
-            <div className="modal-heading">
-              <div><div className="eyebrow">{editingEquipment ? 'UPDATE REGISTER' : 'NEW REGISTER ENTRY'}</div><h2 id="equipment-modal-title">{editingEquipment ? 'Edit equipment' : 'Add equipment'}</h2></div>
-              <button type="button" className="icon-button" aria-label="Close dialog" onClick={() => setFormOpen(false)}><X size={20} /></button>
+        <Pagination
+          page={page}
+          totalPages={pagination.totalPages}
+          totalItems={pagination.totalItems}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+        />
+      </Card>
+
+      {/* Equipment Detail & Service History SlideOver */}
+      <SlideOver
+        isOpen={Boolean(detail)}
+        onClose={() => setDetail(null)}
+        title={detail?.equipment?.name || 'Equipment History'}
+        subtitle={`Type: ${detail?.equipment?.type} · Scheme: ${detail?.equipment?.scheme?.name || '—'}`}
+      >
+        {detail?.equipment && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <span className="text-xs font-bold text-slate-400 uppercase">Current Condition</span>
+              <Badge tone={detail.equipment.condition}>{detail.equipment.condition}</Badge>
             </div>
-            <form onSubmit={submitEquipment}>
-              <div className="form-grid equipment-form-grid">
-                <label className="field-control full-span"><span>Equipment name</span><input className="text-input" value={form.name} required minLength={2} maxLength={150} onChange={event => updateForm('name', event.target.value)} placeholder="e.g. Main intake pump" /></label>
-                <label className="field-control"><span>Irrigation scheme</span>
-                  <select className="text-input" value={form.schemeId} required onChange={event => updateForm('schemeId', event.target.value)}>
-                    <option value="">Select scheme</option>
-                    {schemes.map(scheme => <option value={scheme.id} key={scheme.id}>{scheme.name}</option>)}
-                  </select>
-                </label>
-                <label className="field-control"><span>Equipment type</span>
-                  <select className="text-input" value={form.type} onChange={event => updateForm('type', event.target.value)}>
-                    {TYPES.map(type => <option key={type} value={type}>{type}</option>)}
-                  </select>
-                </label>
-                <label className="field-control"><span>Power source <small>Optional</small></span><input className="text-input" value={form.powerSource} maxLength={100} onChange={event => updateForm('powerSource', event.target.value)} placeholder="Grid, diesel, solar…" /></label>
-                <label className="field-control"><span>Condition</span>
-                  <select className="text-input" value={form.condition} onChange={event => updateForm('condition', event.target.value)}>
-                    {CONDITIONS.map(condition => <option key={condition} value={condition}>{condition}</option>)}
-                  </select>
-                </label>
-                <label className="field-control"><span>Installation date <small>Optional</small></span><input className="text-input" type="date" value={form.installationDate} onChange={event => updateForm('installationDate', event.target.value)} /></label>
-                <label className="field-control full-span"><span>Notes <small>Optional</small></span><textarea className="text-input equipment-notes-input" maxLength={5000} value={form.notes} onChange={event => updateForm('notes', event.target.value)} placeholder="Additional equipment information" /></label>
-              </div>
-              {error && <div className="form-alert" role="alert">{error}</div>}
-              <div className="modal-actions">
-                <button className="secondary-button" type="button" onClick={() => setFormOpen(false)}>Cancel</button>
-                <button className="primary-button" type="submit" disabled={saving}>{saving ? 'Saving…' : editingEquipment ? 'Save changes' : 'Add equipment'}</button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
 
-      {detail && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setDetail(null); }}>
-          <section className="equipment-modal equipment-detail-modal" role="dialog" aria-modal="true" aria-labelledby="equipment-detail-title">
-            <div className="modal-heading">
-              <div><div className="eyebrow">REGISTERED EQUIPMENT</div><h2 id="equipment-detail-title">{detail.loading ? 'Loading equipment…' : detail.equipment.name}</h2></div>
-              <button type="button" className="icon-button" aria-label="Close details" onClick={() => setDetail(null)}><X size={20} /></button>
+            <div className="space-y-2 text-xs">
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Power Source:</span>
+                <span className="font-semibold text-slate-800">{detail.equipment.powerSource || '—'}</span>
+              </div>
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Installation Date:</span>
+                <span className="font-semibold text-slate-800">{detail.equipment.installationDate || '—'}</span>
+              </div>
+              {detail.equipment.notes && (
+                <div className="py-2 border-b border-slate-100">
+                  <span className="text-slate-500 block mb-1">Asset Notes:</span>
+                  <p className="text-slate-700 italic bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                    {detail.equipment.notes}
+                  </p>
+                </div>
+              )}
             </div>
-            {detail.loading ? <div className="scheme-detail-loading">Loading equipment details…</div> : (
-              <>
-                <div className="equipment-detail-status">
-                  <span className={conditionClass(detail.equipment.condition)}><span />{detail.equipment.condition}</span>
-                  <span>{detail.equipment.type}</span>
-                </div>
-                <div className="equipment-detail-grid">
-                  <DetailItem label="Scheme" value={detail.equipment.scheme?.name} />
-                  <DetailItem label="District" value={detail.equipment.scheme?.district?.name} />
-                  <DetailItem label="Province" value={detail.equipment.scheme?.district?.province?.name} />
-                  <DetailItem label="Power source" value={detail.equipment.powerSource} />
-                  <DetailItem label="Installation date" value={detail.equipment.installationDate} />
-                  <DetailItem label="Notes" value={detail.equipment.notes} />
-                </div>
 
-                <div className="equipment-service-heading">
-                  <div><h3>Service history</h3><span>{detail.services.length} recorded activities</span></div>
-                  {canEdit && !serviceFormOpen && <button className="secondary-button" type="button" onClick={() => { setServiceError(''); setServiceFormOpen(true); }}><Plus size={15} /> Record service</button>}
-                </div>
-                {serviceFormOpen && canEdit && (
-                  <form className="equipment-service-form" onSubmit={submitService}>
-                    <label className="field-control"><span>Service date</span><input className="text-input" type="date" max={new Date().toISOString().slice(0, 10)} value={serviceDate} required onChange={event => setServiceDate(event.target.value)} /></label>
-                    <label className="field-control"><span>Work performed</span><textarea className="text-input equipment-notes-input" value={serviceDescription} minLength={3} maxLength={2000} required onChange={event => setServiceDescription(event.target.value)} placeholder="Describe the service activity" /></label>
-                    <div className="equipment-service-actions">
-                      <button className="secondary-button" type="button" onClick={() => setServiceFormOpen(false)}>Cancel</button>
-                      <button className="primary-button" type="submit" disabled={serviceSaving}>{serviceSaving ? 'Saving…' : 'Save service record'}</button>
-                    </div>
-                  </form>
+            {/* Service Activity Timeline */}
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <History className="w-4 h-4 text-brand-600" />
+                  <span>Service & Maintenance History</span>
+                </h3>
+                {canEdit && (
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    icon={Plus}
+                    onClick={() => setServiceFormOpen(!serviceFormOpen)}
+                  >
+                    {serviceFormOpen ? 'Close Form' : 'Log Service'}
+                  </Button>
                 )}
-                {serviceError && <div className="form-alert" role="alert">{serviceError}</div>}
-                {detail.services.length ? (
-                  <div className="equipment-service-list">
-                    {detail.services.map(service => (
-                      <article className="equipment-service-item" key={service.id}>
-                        <span className="equipment-service-icon"><Settings2 size={15} /></span>
-                        <div><strong>{service.description}</strong><span><CalendarDays size={13} /> {service.serviceDate} · {service.performedBy || 'Staff not recorded'}</span></div>
-                      </article>
-                    ))}
+              </div>
+
+              {serviceFormOpen && (
+                <form onSubmit={submitService} className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3 mb-4">
+                  <Input
+                    label="Service Date"
+                    type="date"
+                    required
+                    value={serviceDate}
+                    onChange={e => setServiceDate(e.target.value)}
+                  />
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                      Service Description / Maintenance Notes
+                    </label>
+                    <textarea
+                      required
+                      rows={3}
+                      value={serviceDescription}
+                      onChange={e => setServiceDescription(e.target.value)}
+                      placeholder="Describe maintenance performed, parts replaced, or technicians involved..."
+                      className="w-full bg-white border border-slate-300 rounded-lg text-xs p-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+                    />
                   </div>
-                ) : !serviceFormOpen && <div className="equipment-service-empty">No service activities have been recorded for this equipment.</div>}
-                {canEdit && <div className="modal-actions"><button className="secondary-button" type="button" onClick={() => { const item = detail.equipment; setDetail(null); openEdit(item); }}><Pencil size={15} /> Edit equipment</button></div>}
-              </>
-            )}
-          </section>
-        </div>
-      )}
+                  {serviceError && <p className="text-xs text-rose-600 font-medium">{serviceError}</p>}
+                  <div className="flex justify-end gap-2">
+                    <Button variant="secondary" size="xs" onClick={() => setServiceFormOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button variant="primary" size="xs" type="submit" loading={serviceSaving}>
+                      Save Service Log
+                    </Button>
+                  </div>
+                </form>
+              )}
+
+              {detail.services && detail.services.length > 0 ? (
+                <div className="space-y-3">
+                  {detail.services.map((srv, index) => (
+                    <div key={srv.id || index} className="p-3.5 bg-white rounded-xl border border-slate-200/80 shadow-xs">
+                      <div className="flex items-center justify-between text-xs mb-1">
+                        <span className="font-bold text-slate-900 flex items-center gap-1">
+                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                          <span>{srv.serviceDate}</span>
+                        </span>
+                        <span className="text-[10px] text-slate-400">Recorded</span>
+                      </div>
+                      <p className="text-xs text-slate-600 leading-relaxed">{srv.description}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-6 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                  No service records logged for this equipment yet.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </SlideOver>
+
+      {/* Add / Edit Equipment Modal */}
+      <Modal
+        isOpen={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={editingEquipment ? `Edit Equipment: ${editingEquipment.name}` : 'Register Equipment Asset'}
+        description="Assign equipment to an irrigation scheme and record its technical condition."
+      >
+        <form onSubmit={submitEquipment} className="space-y-4">
+          <Select
+            label="Irrigation Scheme"
+            required
+            value={form.schemeId}
+            onChange={e => updateForm('schemeId', e.target.value)}
+          >
+            <option value="">Select Scheme</option>
+            {schemes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </Select>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="Equipment Name / Tag"
+              required
+              value={form.name}
+              onChange={e => updateForm('name', e.target.value)}
+              placeholder="e.g. Centrifugal Pump Unit 1"
+            />
+            <Select
+              label="Equipment Type"
+              value={form.type}
+              onChange={e => updateForm('type', e.target.value)}
+            >
+              {TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="Power Source"
+              value={form.powerSource}
+              onChange={e => updateForm('powerSource', e.target.value)}
+              placeholder="e.g. Solar 15kW, Grid Electric, Diesel"
+            />
+            <Select
+              label="Operating Condition"
+              value={form.condition}
+              onChange={e => updateForm('condition', e.target.value)}
+            >
+              {CONDITIONS.map(c => <option key={c} value={c}>{c}</option>)}
+            </Select>
+          </div>
+
+          <Input
+            label="Installation Date"
+            type="date"
+            value={form.installationDate}
+            onChange={e => updateForm('installationDate', e.target.value)}
+          />
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              Technical Specifications & Notes
+            </label>
+            <textarea
+              rows={3}
+              value={form.notes}
+              onChange={e => updateForm('notes', e.target.value)}
+              placeholder="Model number, rated flow rate, manufacturer, or warranty information..."
+              className="w-full bg-white border border-slate-300 rounded-lg text-xs p-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+            />
+          </div>
+
+          <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
+            <Button variant="secondary" onClick={() => setFormOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" type="submit" loading={saving}>
+              {editingEquipment ? 'Save Changes' : 'Register Equipment'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
-}
-
-function DetailItem({ label, value }) {
-  return <div className="equipment-detail-item"><span>{label}</span><strong>{value == null || value === '' ? '—' : value}</strong></div>;
 }

@@ -1,7 +1,31 @@
 import { useEffect, useMemo, useState } from 'react';
-import { KeyRound, Pencil, Plus, Search, UserCheck, UserRoundX, UsersRound, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  KeyRound,
+  Mail,
+  MapPin,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  UserCheck,
+  UserRoundX,
+  Users,
+  X,
+} from 'lucide-react';
 import api from '../api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
+import Button from '../components/ui/Button.jsx';
+import Badge from '../components/ui/Badge.jsx';
+import { Card } from '../components/ui/Card.jsx';
+import Input from '../components/ui/Input.jsx';
+import Select from '../components/ui/Select.jsx';
+import Modal from '../components/ui/Modal.jsx';
+import EmptyState from '../components/ui/EmptyState.jsx';
 
 const blankForm = {
   fullName: '',
@@ -13,8 +37,13 @@ const blankForm = {
   password: '',
 };
 
-function roleName(roles, roleKey) {
-  return roles.find(role => role.key === roleKey)?.name || roleKey;
+function roleBadgeTone(roleKey) {
+  switch (roleKey) {
+    case 'Admin': return 'rose';
+    case 'Manager': return 'indigo';
+    case 'Officer': return 'blue';
+    default: return 'neutral';
+  }
 }
 
 export default function UserManagementPage() {
@@ -126,10 +155,10 @@ export default function UserManagementPage() {
     try {
       if (editingUser) {
         await api.put(`/users/${editingUser.id}`, body);
-        setNotice('User details updated.');
+        setNotice('User account details updated successfully.');
       } else {
         await api.post('/users', { ...body, password: form.password });
-        setNotice('User created. Share the temporary password through your approved secure channel.');
+        setNotice('User created. Share temporary credentials through approved secure channels.');
       }
       setModalOpen(false);
       await refreshUsers();
@@ -160,7 +189,7 @@ export default function UserManagementPage() {
     setNotice('');
     try {
       const response = await api.post(`/users/${item.id}/reset-password`);
-      setNotice(`${response.data.message}. In local development, check the API terminal for the one-time link.`);
+      setNotice(`${response.data.message}. Check terminal/logs in local environments.`);
     } catch (requestError) {
       setError(requestError.response?.data?.error || 'Could not send password-reset instructions.');
     }
@@ -169,128 +198,318 @@ export default function UserManagementPage() {
   const activeCount = users.filter(item => item.isActive).length;
 
   return (
-    <div className="page-stack">
-      <div className="page-heading">
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
-          <div className="eyebrow">ADMINISTRATION</div>
-          <h1>User management</h1>
-          <p>Create accounts, assign roles and manage access to DRIP.</p>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+              User Directory & Permissions
+            </h1>
+            <Badge tone="blue" size="sm">{users.length} Users ({activeCount} Active)</Badge>
+          </div>
+          <p className="text-xs text-slate-500 mt-1">
+            Manage administrative personnel, field officers, jurisdiction scope, and RBAC policies.
+          </p>
         </div>
-        <button className="primary-button" type="button" onClick={openCreate}><Plus size={17} /> Add user</button>
+
+        <div className="flex items-center gap-2">
+          <Button
+            variant="primary"
+            size="sm"
+            icon={Plus}
+            onClick={openCreate}
+          >
+            Create User Account
+          </Button>
+        </div>
       </div>
 
-      {notice && <div className="success-banner" role="status">{notice}<button type="button" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={16} /></button></div>}
-      {error && <div className="form-alert page-alert" role="alert">{error}</div>}
-
-      <section className="directory-summary">
-        <div className="summary-icon"><UsersRound size={20} /></div>
-        <div><strong>{loading ? '—' : users.length}</strong><span>Accounts shown</span></div>
-        <span className="summary-divider" />
-        <div><strong>{loading ? '—' : activeCount}</strong><span>Active in this view</span></div>
-        <span className="summary-limit">Directory results capped at 200</span>
-      </section>
-
-      <section className="content-card directory-card">
-        <div className="directory-toolbar">
-          <label className="search-control">
-            <Search size={17} />
-            <input aria-label="Search users" type="search" placeholder="Search name, username or email" value={search} onChange={event => setSearch(event.target.value)} />
-          </label>
-          <label className="filter-control"><span>Role</span>
-            <select aria-label="Filter users by role" value={roleFilter} onChange={event => setRoleFilter(event.target.value)}>
-              <option value="">All roles</option>
-              {roles.map(role => <option value={role.id} key={role.id}>{role.name}</option>)}
-            </select>
-          </label>
-          <label className="filter-control"><span>Status</span>
-            <select aria-label="Filter users by account status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
-              <option value="">All statuses</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
-          </label>
+      {notice && (
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{notice}</span>
+          </div>
+          <button type="button" onClick={() => setNotice('')} className="text-emerald-500 hover:text-emerald-700">
+            <X className="w-4 h-4" />
+          </button>
         </div>
-        <div className="table-scroll">
-          <table className="data-table users-table">
+      )}
+
+      {error && (
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <button type="button" onClick={() => setError('')} className="text-rose-500 hover:text-rose-700">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Main Table Card with Toolbar */}
+      <Card>
+        <div className="p-4 bg-slate-50/75 border-b border-slate-200/80 flex flex-col lg:flex-row items-stretch lg:items-center gap-3 justify-between">
+          <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            {/* Search Input */}
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Search by name, username or email..."
+                className="w-full pl-9 pr-4 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+              />
+            </div>
+
+            {/* Role Filter */}
+            <select
+              value={roleFilter}
+              onChange={e => setRoleFilter(e.target.value)}
+              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+            >
+              <option value="">All Roles</option>
+              {roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select>
+
+            {/* Status Filter */}
+            <select
+              value={statusFilter}
+              onChange={e => setStatusFilter(e.target.value)}
+              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+            >
+              <option value="">All Statuses</option>
+              <option value="active">Active Only</option>
+              <option value="inactive">Inactive Only</option>
+            </select>
+          </div>
+
+          {(search || roleFilter || statusFilter) && (
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => { setSearch(''); setRoleFilter(''); setStatusFilter(''); }}
+              icon={X}
+            >
+              Clear Filters
+            </Button>
+          )}
+        </div>
+
+        {/* Users Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr><th>User</th><th>Username</th><th>Role</th><th>Location</th><th>Status</th><th>Last sign-in</th><th><span className="sr-only">Actions</span></th></tr>
+              <tr className="bg-slate-50/50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
+                <th className="px-6 py-3">Personnel</th>
+                <th className="px-6 py-3">Assigned Role</th>
+                <th className="px-6 py-3">Jurisdiction</th>
+                <th className="px-6 py-3">Account Status</th>
+                <th className="px-6 py-3 text-right">Actions</th>
+              </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr><td className="table-message" colSpan="7">Loading accounts…</td></tr>
-              ) : users.length === 0 ? (
-                <tr><td className="table-message" colSpan="7">No users match these filters.</td></tr>
-              ) : users.map(item => (
-                <tr key={item.id}>
-                  <td><div className="table-user"><span className="table-avatar">{item.fullName.slice(0, 1).toUpperCase()}</span><span><strong>{item.fullName}</strong><small>{item.email}</small></span></div></td>
-                  <td className="username-cell">{item.username}</td>
-                  <td><span className="role-pill">{roleName(roles, item.role)}</span></td>
-                  <td>{[item.districtName, item.provinceName].filter(Boolean).join(', ') || <span className="muted-cell">Not assigned</span>}</td>
-                  <td><span className={`status-pill ${item.isActive ? 'status-active' : 'status-inactive'}`}><span />{item.isActive ? 'Active' : 'Inactive'}</span></td>
-                  <td>{item.lastLoginAt ? new Date(item.lastLoginAt).toLocaleDateString() : <span className="muted-cell">Never</span>}</td>
-                  <td>
-                    <div className="row-actions">
-                      <button type="button" className="row-action" title="Edit user" aria-label={`Edit ${item.fullName}`} onClick={() => openEdit(item)}><Pencil size={16} /></button>
-                      <button type="button" className="row-action" title="Send password reset link" aria-label={`Reset password for ${item.fullName}`} disabled={!item.isActive} onClick={() => requestReset(item)}><KeyRound size={16} /></button>
-                      <button type="button" className={`row-action ${item.isActive ? 'action-deactivate' : 'action-activate'}`} title={item.isActive ? 'Deactivate user' : 'Activate user'} aria-label={`${item.isActive ? 'Deactivate' : 'Activate'} ${item.fullName}`} disabled={item.id === currentUser?.id && item.isActive} onClick={() => toggleStatus(item)}>
-                        {item.isActive ? <UserRoundX size={16} /> : <UserCheck size={16} />}
-                      </button>
-                    </div>
+                <tr>
+                  <td colSpan="5" className="p-12 text-center text-slate-400">
+                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-brand-600" />
+                    <span>Loading user accounts...</span>
                   </td>
                 </tr>
-              ))}
+              ) : users.length === 0 ? (
+                <tr>
+                  <td colSpan="5" className="p-8">
+                    <EmptyState
+                      icon={Users}
+                      title="No personnel found"
+                      description="No user accounts match the current filter criteria."
+                      actionLabel="Create Account"
+                      onAction={openCreate}
+                    />
+                  </td>
+                </tr>
+              ) : (
+                users.map((u) => {
+                  const roleObj = roles.find(r => r.id === u.roleId);
+                  const isCurrent = currentUser?.id === u.id;
+                  return (
+                    <tr key={u.id} className="hover:bg-slate-50/70 transition-colors group">
+                      <td className="px-6 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center font-bold text-xs uppercase shrink-0">
+                            {u.fullName?.slice(0, 2) || u.username?.slice(0, 2) || 'US'}
+                          </div>
+                          <div>
+                            <div className="font-bold text-slate-900 group-hover:text-brand-600 transition-colors flex items-center gap-1.5">
+                              <span>{u.fullName}</span>
+                              {isCurrent && (
+                                <span className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded font-medium">You</span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5">
+                              <span>@{u.username}</span>
+                              <span>·</span>
+                              <span className="flex items-center gap-1">
+                                <Mail className="w-3 h-3 text-slate-400" />
+                                {u.email}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-3.5">
+                        <Badge tone={roleBadgeTone(roleObj?.key)} size="sm">
+                          {roleObj?.name || u.role?.name || 'Staff'}
+                        </Badge>
+                      </td>
+                      <td className="px-6 py-3.5 text-slate-700">
+                        {u.province ? (
+                          <div className="flex items-center gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-brand-500 shrink-0" />
+                            <span className="font-medium">{u.province.name}</span>
+                            {u.district && <span className="text-slate-400">({u.district.name})</span>}
+                          </div>
+                        ) : (
+                          <span className="text-slate-400 italic">National Scope</span>
+                        )}
+                      </td>
+                      <td className="px-6 py-3.5">
+                        <Badge tone={u.isActive ? 'emerald' : 'neutral'} size="sm">
+                          {u.isActive ? 'Active' : 'Inactive'}
+                        </Badge>
+                      </td>
+                      <td className="px-6 py-3.5 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => requestReset(u)}
+                            className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                            title="Send Password Reset"
+                          >
+                            <KeyRound className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEdit(u)}
+                            className="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors"
+                            title="Edit User"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          {!isCurrent && (
+                            <button
+                              type="button"
+                              onClick={() => toggleStatus(u)}
+                              className={`p-1.5 rounded-lg transition-colors ${
+                                u.isActive
+                                  ? 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'
+                                  : 'text-slate-400 hover:text-emerald-600 hover:bg-emerald-50'
+                              }`}
+                              title={u.isActive ? 'Deactivate User' : 'Activate User'}
+                            >
+                              {u.isActive ? <UserRoundX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
-        <div className="table-footer">{users.length} account{users.length === 1 ? '' : 's'} in current results</div>
-      </section>
+      </Card>
 
-      {modalOpen && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setModalOpen(false); }}>
-          <section className="user-modal" role="dialog" aria-modal="true" aria-labelledby="user-modal-title">
-            <div className="modal-heading">
-              <div><div className="eyebrow">{editingUser ? 'EDIT ACCOUNT' : 'NEW ACCOUNT'}</div><h2 id="user-modal-title">{editingUser ? 'Update user details' : 'Create a user'}</h2></div>
-              <button type="button" className="icon-button" aria-label="Close dialog" onClick={() => setModalOpen(false)}><X size={20} /></button>
-            </div>
-            <form onSubmit={submitUser}>
-              <div className="form-grid">
-                <label className="field-control full-span"><span>Full name</span><input className="text-input" value={form.fullName} required maxLength={100} onChange={event => setForm({ ...form, fullName: event.target.value })} /></label>
-                <label className="field-control"><span>Username</span><input className="text-input" value={form.username} required minLength={3} maxLength={50} pattern="[a-zA-Z0-9._-]+" onChange={event => setForm({ ...form, username: event.target.value })} /></label>
-                <label className="field-control"><span>Email</span><input className="text-input" type="email" value={form.email} required maxLength={100} onChange={event => setForm({ ...form, email: event.target.value })} /></label>
-                <label className="field-control"><span>Role</span>
-                  <select className="text-input" value={form.roleId} required onChange={event => setForm({ ...form, roleId: event.target.value })}>
-                    <option value="">Choose a role</option>
-                    {roles.map(role => <option value={role.id} key={role.id}>{role.name}</option>)}
-                  </select>
-                </label>
-                <label className="field-control"><span>Province <small>Optional</small></span>
-                  <select className="text-input" value={form.provinceId} onChange={event => setForm({ ...form, provinceId: event.target.value, districtId: '' })}>
-                    <option value="">No province assigned</option>
-                    {provinces.map(province => <option value={province.id} key={province.id}>{province.name}</option>)}
-                  </select>
-                </label>
-                <label className="field-control"><span>District <small>Optional</small></span>
-                  <select className="text-input" value={form.districtId} disabled={!form.provinceId} onChange={event => setForm({ ...form, districtId: event.target.value })}>
-                    <option value="">No district assigned</option>
-                    {districts.map(district => <option value={district.id} key={district.id}>{district.name}</option>)}
-                  </select>
-                </label>
-                {!editingUser && (
-                  <label className="field-control full-span"><span>Temporary password</span>
-                    <input className="text-input" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={form.password} onChange={event => setForm({ ...form, password: event.target.value })} />
-                    <small className="field-hint">At least 8 characters and include both letters and numbers. Share it through an approved secure channel.</small>
-                  </label>
-                )}
-              </div>
-              {error && <div className="form-alert" role="alert">{error}</div>}
-              <div className="modal-actions">
-                <button className="secondary-button" type="button" onClick={() => setModalOpen(false)}>Cancel</button>
-                <button className="primary-button" type="submit" disabled={saving}>{saving ? 'Saving…' : editingUser ? 'Save changes' : 'Create account'}</button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
+      {/* Add / Edit User Modal */}
+      <Modal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editingUser ? `Edit Account: ${editingUser.fullName}` : 'Register New User'}
+        description="Configure account credentials, department role, and geographical coverage."
+      >
+        <form onSubmit={submitUser} className="space-y-4">
+          <Input
+            label="Full Name"
+            required
+            value={form.fullName}
+            onChange={e => setForm(c => ({ ...c, fullName: e.target.value }))}
+            placeholder="e.g. Tendai Moyo"
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="Username"
+              required
+              value={form.username}
+              onChange={e => setForm(c => ({ ...c, username: e.target.value }))}
+              placeholder="e.g. tmoyo"
+            />
+            <Input
+              label="Email Address"
+              type="email"
+              required
+              value={form.email}
+              onChange={e => setForm(c => ({ ...c, email: e.target.value }))}
+              placeholder="t.moyo@drip.gov"
+            />
+          </div>
+
+          <Select
+            label="Role & Access Tier"
+            required
+            value={form.roleId}
+            onChange={e => setForm(c => ({ ...c, roleId: e.target.value }))}
+          >
+            <option value="">Select Role</option>
+            {roles.map(r => <option key={r.id} value={r.id}>{r.name} — {r.description || r.key}</option>)}
+          </Select>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Select
+              label="Province (Optional)"
+              value={form.provinceId}
+              onChange={e => setForm(c => ({ ...c, provinceId: e.target.value, districtId: '' }))}
+            >
+              <option value="">National / Head Office</option>
+              {provinces.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Select>
+
+            <Select
+              label="District (Optional)"
+              value={form.districtId}
+              disabled={!form.provinceId}
+              onChange={e => setForm(c => ({ ...c, districtId: e.target.value }))}
+            >
+              <option value="">All Districts in Province</option>
+              {districts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </Select>
+          </div>
+
+          {!editingUser && (
+            <Input
+              label="Initial Password"
+              type="password"
+              required
+              value={form.password}
+              onChange={e => setForm(c => ({ ...c, password: e.target.value }))}
+              placeholder="Minimum 8 characters"
+            />
+          )}
+
+          <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" type="submit" loading={saving}>
+              {editingUser ? 'Save Changes' : 'Create User'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }
