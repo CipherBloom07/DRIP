@@ -3,7 +3,7 @@ import React from 'react';
 export function Card({ children, className = '', ...props }) {
   return (
     <div
-      className={`bg-white rounded-xl border border-slate-200/90 shadow-card hover:shadow-elevated transition-shadow duration-200 overflow-hidden ${className}`}
+      className={`bg-white rounded-lg border border-slate-200 shadow-xs overflow-hidden ${className}`}
       {...props}
     >
       {children}
@@ -13,7 +13,7 @@ export function Card({ children, className = '', ...props }) {
 
 export function CardHeader({ children, className = '', ...props }) {
   return (
-    <div className={`px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${className}`} {...props}>
+    <div className={`px-5 py-4 border-b border-slate-200/90 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${className}`} {...props}>
       {children}
     </div>
   );
@@ -21,7 +21,7 @@ export function CardHeader({ children, className = '', ...props }) {
 
 export function CardTitle({ children, className = '', ...props }) {
   return (
-    <h3 className={`text-base font-bold text-slate-900 tracking-tight ${className}`} {...props}>
+    <h3 className={`text-sm sm:text-base font-bold text-slate-900 tracking-tight ${className}`} {...props}>
       {children}
     </h3>
   );
@@ -45,7 +45,7 @@ export function CardContent({ children, className = '', ...props }) {
 
 export function CardFooter({ children, className = '', ...props }) {
   return (
-    <div className={`px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3 ${className}`} {...props}>
+    <div className={`px-5 py-3.5 bg-slate-50/80 border-t border-slate-200 flex items-center justify-between gap-3 ${className}`} {...props}>
       {children}
     </div>
   );

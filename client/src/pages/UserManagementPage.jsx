@@ -199,17 +199,22 @@ export default function UserManagementPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
+      {/* 1. Official Institutional Page Header */}
+      <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-              User Directory & Permissions
-            </h1>
-            <Badge tone="blue" size="sm">{users.length} Users ({activeCount} Active)</Badge>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider font-mono">
+              DEPARTMENT OF IRRIGATION DEVELOPMENT • SECURITY &amp; ACCESS CONTROL
+            </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Manage administrative personnel, field officers, jurisdiction scope, and RBAC policies.
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+              User Directory &amp; RBAC Permissions
+            </h1>
+            <Badge tone="navy" size="sm" uppercase>{users.length} Accounts ({activeCount} Active)</Badge>
+          </div>
+          <p className="text-xs text-slate-600 mt-1 max-w-2xl leading-relaxed">
+            Manage government administrative personnel, technical field officers, geographic jurisdiction scopes, and system access rights.
           </p>
         </div>
 
@@ -220,48 +225,48 @@ export default function UserManagementPage() {
             icon={Plus}
             onClick={openCreate}
           >
-            Create User Account
+            Create Personnel Account
           </Button>
         </div>
       </div>
 
       {notice && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div className="p-4 rounded-md bg-[#ecfdf5] border border-[#a7f3d0] text-[#02502a] text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2 font-medium">
+            <CheckCircle2 className="w-4 h-4 text-[#02502a] shrink-0" strokeWidth={1.75} />
             <span>{notice}</span>
           </div>
-          <button type="button" onClick={() => setNotice('')} className="text-emerald-500 hover:text-emerald-700">
+          <button type="button" onClick={() => setNotice('')} className="text-[#02502a] hover:opacity-75 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {error && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
+        <div className="p-4 rounded-md bg-[#fef2f2] border border-[#fecaca] text-[#991b1b] text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2 font-medium">
+            <AlertTriangle className="w-4 h-4 text-[#dc2626] shrink-0" strokeWidth={1.75} />
             <span>{error}</span>
           </div>
-          <button type="button" onClick={() => setError('')} className="text-rose-500 hover:text-rose-700">
+          <button type="button" onClick={() => setError('')} className="text-[#991b1b] hover:opacity-75 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Main Table Card with Toolbar */}
+      {/* 2. Main Table Card with Toolbar */}
       <Card>
-        <div className="p-4 bg-slate-50/75 border-b border-slate-200/80 flex flex-col lg:flex-row items-stretch lg:items-center gap-3 justify-between">
+        <div className="p-4 bg-slate-50 border-b border-slate-200 flex flex-col lg:flex-row items-stretch lg:items-center gap-3 justify-between">
           <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             {/* Search Input */}
             <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+              <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" strokeWidth={1.75} />
               <input
                 type="search"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 placeholder="Search by name, username or email..."
-                className="w-full pl-9 pr-4 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+                className="w-full pl-9 pr-4 py-1.5 bg-white border border-slate-300 rounded-md text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f]"
               />
             </div>
 
@@ -269,9 +274,9 @@ export default function UserManagementPage() {
             <select
               value={roleFilter}
               onChange={e => setRoleFilter(e.target.value)}
-              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+              className="px-3 py-1.5 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f]"
             >
-              <option value="">All Roles</option>
+              <option value="">All Security Roles</option>
               {roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>
 
@@ -279,11 +284,11 @@ export default function UserManagementPage() {
             <select
               value={statusFilter}
               onChange={e => setStatusFilter(e.target.value)}
-              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+              className="px-3 py-1.5 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f]"
             >
-              <option value="">All Statuses</option>
-              <option value="active">Active Only</option>
-              <option value="inactive">Inactive Only</option>
+              <option value="">All Account Statuses</option>
+              <option value="active">Active Accounts Only</option>
+              <option value="inactive">Inactive / Suspended Only</option>
             </select>
           </div>
 
@@ -303,20 +308,20 @@ export default function UserManagementPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-slate-50/50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
-                <th className="px-6 py-3">Personnel</th>
-                <th className="px-6 py-3">Assigned Role</th>
-                <th className="px-6 py-3">Jurisdiction</th>
-                <th className="px-6 py-3">Account Status</th>
-                <th className="px-6 py-3 text-right">Actions</th>
+              <tr className="bg-slate-100/90 border-b-2 border-slate-300 text-slate-700 font-bold uppercase tracking-wider text-[11px]">
+                <th className="px-5 py-3">Government Personnel</th>
+                <th className="px-5 py-3">Assigned Role</th>
+                <th className="px-5 py-3">Jurisdiction Scope</th>
+                <th className="px-5 py-3">Account Status</th>
+                <th className="px-5 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200">
               {loading ? (
                 <tr>
-                  <td colSpan="5" className="p-12 text-center text-slate-400">
-                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-brand-600" />
-                    <span>Loading user accounts...</span>
+                  <td colSpan="5" className="p-12 text-center text-slate-500">
+                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[#01275f]" />
+                    <span className="font-medium">Querying personnel directory...</span>
                   </td>
                 </tr>
               ) : users.length === 0 ? (
@@ -324,100 +329,91 @@ export default function UserManagementPage() {
                   <td colSpan="5" className="p-8">
                     <EmptyState
                       icon={Users}
-                      title="No personnel found"
-                      description="No user accounts match the current filter criteria."
-                      actionLabel="Create Account"
+                      title="No personnel accounts found"
+                      description="No users match the search query or role filter criteria."
+                      actionLabel="Create Personnel Account"
                       onAction={openCreate}
                     />
                   </td>
                 </tr>
               ) : (
-                users.map((u) => {
-                  const roleObj = roles.find(r => r.id === u.roleId);
-                  const isCurrent = currentUser?.id === u.id;
-                  return (
-                    <tr key={u.id} className="hover:bg-slate-50/70 transition-colors group">
-                      <td className="px-6 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center font-bold text-xs uppercase shrink-0">
-                            {u.fullName?.slice(0, 2) || u.username?.slice(0, 2) || 'US'}
+                users.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50 transition-colors group">
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center font-bold text-xs uppercase font-mono">
+                          {item.fullName ? item.fullName.slice(0, 2) : 'DR'}
+                        </div>
+                        <div>
+                          <div className="font-bold text-slate-900 flex items-center gap-2">
+                            <span>{item.fullName}</span>
+                            {item.id === currentUser?.id && (
+                              <Badge tone="navy" size="xs">Current Session</Badge>
+                            )}
                           </div>
-                          <div>
-                            <div className="font-bold text-slate-900 group-hover:text-brand-600 transition-colors flex items-center gap-1.5">
-                              <span>{u.fullName}</span>
-                              {isCurrent && (
-                                <span className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded font-medium">You</span>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5">
-                              <span>@{u.username}</span>
-                              <span>·</span>
-                              <span className="flex items-center gap-1">
-                                <Mail className="w-3 h-3 text-slate-400" />
-                                {u.email}
-                              </span>
-                            </div>
+                          <div className="text-[11px] text-slate-500 font-mono">
+                            @{item.username} · {item.email}
                           </div>
                         </div>
-                      </td>
-                      <td className="px-6 py-3.5">
-                        <Badge tone={roleBadgeTone(roleObj?.key)} size="sm">
-                          {roleObj?.name || u.role?.name || 'Staff'}
-                        </Badge>
-                      </td>
-                      <td className="px-6 py-3.5 text-slate-700">
-                        {u.province ? (
-                          <div className="flex items-center gap-1.5">
-                            <MapPin className="w-3.5 h-3.5 text-brand-500 shrink-0" />
-                            <span className="font-medium">{u.province.name}</span>
-                            {u.district && <span className="text-slate-400">({u.district.name})</span>}
-                          </div>
-                        ) : (
-                          <span className="text-slate-400 italic">National Scope</span>
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <Badge tone={roleBadgeTone(item.role?.key)} size="sm">
+                        {item.role?.name || 'Unassigned'}
+                      </Badge>
+                    </td>
+                    <td className="px-5 py-3.5 text-slate-700">
+                      {item.district?.name ? (
+                        <div className="flex items-center gap-1.5 font-medium">
+                          <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                          <span>{item.district.name}, {item.province?.name}</span>
+                        </div>
+                      ) : item.province?.name ? (
+                        <div className="flex items-center gap-1.5 font-medium">
+                          <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                          <span>{item.province.name} (Provincial Scope)</span>
+                        </div>
+                      ) : (
+                        <span className="text-slate-600 font-medium">National Jurisdiction</span>
+                      )}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <Badge tone={item.isActive ? 'functional' : 'non-functional'} size="sm">
+                        {item.isActive ? 'Active' : 'Suspended'}
+                      </Badge>
+                    </td>
+                    <td className="px-5 py-3.5 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <Button
+                          variant="secondary"
+                          size="xs"
+                          onClick={() => openEdit(item)}
+                          icon={Pencil}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => requestReset(item)}
+                          icon={KeyRound}
+                        >
+                          Reset
+                        </Button>
+                        {item.id !== currentUser?.id && (
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            onClick={() => toggleStatus(item)}
+                            className={item.isActive ? 'text-[#991b1b] hover:bg-[#fef2f2]' : 'text-[#02502a] hover:bg-[#ecfdf5]'}
+                          >
+                            {item.isActive ? 'Deactivate' : 'Activate'}
+                          </Button>
                         )}
-                      </td>
-                      <td className="px-6 py-3.5">
-                        <Badge tone={u.isActive ? 'emerald' : 'neutral'} size="sm">
-                          {u.isActive ? 'Active' : 'Inactive'}
-                        </Badge>
-                      </td>
-                      <td className="px-6 py-3.5 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            onClick={() => requestReset(u)}
-                            className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
-                            title="Send Password Reset"
-                          >
-                            <KeyRound className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openEdit(u)}
-                            className="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors"
-                            title="Edit User"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-                          {!isCurrent && (
-                            <button
-                              type="button"
-                              onClick={() => toggleStatus(u)}
-                              className={`p-1.5 rounded-lg transition-colors ${
-                                u.isActive
-                                  ? 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'
-                                  : 'text-slate-400 hover:text-emerald-600 hover:bg-emerald-50'
-                              }`}
-                              title={u.isActive ? 'Deactivate User' : 'Activate User'}
-                            >
-                              {u.isActive ? <UserRoundX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
+                      </div>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
@@ -428,16 +424,16 @@ export default function UserManagementPage() {
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingUser ? `Edit Account: ${editingUser.fullName}` : 'Register New User'}
-        description="Configure account credentials, department role, and geographical coverage."
+        title={editingUser ? `Update Account: ${editingUser.fullName}` : 'Create Official Personnel Account'}
+        description="Provision administrative credentials and assign geographic oversight."
       >
         <form onSubmit={submitUser} className="space-y-4">
           <Input
             label="Full Name"
             required
             value={form.fullName}
-            onChange={e => setForm(c => ({ ...c, fullName: e.target.value }))}
-            placeholder="e.g. Tendai Moyo"
+            onChange={e => setForm(f => ({ ...f, fullName: e.target.value }))}
+            placeholder="e.g. Farai Moyo"
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -445,46 +441,50 @@ export default function UserManagementPage() {
               label="Username"
               required
               value={form.username}
-              onChange={e => setForm(c => ({ ...c, username: e.target.value }))}
-              placeholder="e.g. tmoyo"
+              onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
+              placeholder="e.g. fmoyo"
             />
             <Input
-              label="Email Address"
+              label="Official Email Address"
               type="email"
               required
               value={form.email}
-              onChange={e => setForm(c => ({ ...c, email: e.target.value }))}
-              placeholder="t.moyo@drip.gov"
+              onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+              placeholder="e.g. fmoyo@drip.gov"
             />
           </div>
 
           <Select
-            label="Role & Access Tier"
+            label="Role &amp; Privilege Level"
             required
             value={form.roleId}
-            onChange={e => setForm(c => ({ ...c, roleId: e.target.value }))}
+            onChange={e => setForm(f => ({ ...f, roleId: e.target.value }))}
           >
             <option value="">Select Role</option>
-            {roles.map(r => <option key={r.id} value={r.id}>{r.name} — {r.description || r.key}</option>)}
+            {roles.map(r => (
+              <option key={r.id} value={r.id}>
+                {r.name} — {r.description}
+              </option>
+            ))}
           </Select>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Select
-              label="Province (Optional)"
+              label="Province Scope (Optional)"
               value={form.provinceId}
-              onChange={e => setForm(c => ({ ...c, provinceId: e.target.value, districtId: '' }))}
+              onChange={e => setForm(f => ({ ...f, provinceId: e.target.value, districtId: '' }))}
             >
-              <option value="">National / Head Office</option>
+              <option value="">National Scope</option>
               {provinces.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             </Select>
 
             <Select
-              label="District (Optional)"
+              label="District Scope (Optional)"
               value={form.districtId}
               disabled={!form.provinceId}
-              onChange={e => setForm(c => ({ ...c, districtId: e.target.value }))}
+              onChange={e => setForm(f => ({ ...f, districtId: e.target.value }))}
             >
-              <option value="">All Districts in Province</option>
+              <option value="">Whole Province</option>
               {districts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
             </Select>
           </div>
@@ -495,12 +495,12 @@ export default function UserManagementPage() {
               type="password"
               required
               value={form.password}
-              onChange={e => setForm(c => ({ ...c, password: e.target.value }))}
-              placeholder="Minimum 8 characters"
+              onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+              placeholder="Temporary secure password"
             />
           )}
 
-          <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
+          <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-200">
             <Button variant="secondary" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>

@@ -8,26 +8,27 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'monospace'],
+        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'monospace'],
       },
       colors: {
-        // DRIP Official Identity Palette from original logo:
-        // 1. Navy: #01275f (Official brand mark & lettering)
-        // 2. Azure: #0982d8 (Water flow arc)
-        // 3. Agri Green: #02502a (Field crop green)
+        // Government of Zimbabwe - Department of Irrigation Development Palette:
+        // 1. Department Navy: #01275f (Official brand & primary actions)
+        // 2. Banner Deep Navy: #00173b (Government identity headers)
+        // 3. Irrigation Water Azure: #0982d8 (Water arc & active markers)
+        // 4. Agricultural Forest Green: #02502a (Functional status & crop health)
         brand: {
           50: '#f0f5fc',
           100: '#e0ecf8',
           200: '#c5daf1',
           300: '#9bc1e7',
           400: '#6ca1db',
-          500: '#0982d8', // Azure from water arc
-          600: '#0d59a8', // Interactive blue
+          500: '#0982d8', // Water flow azure
+          600: '#0d59a8', // Interactive focus
           700: '#084587',
           800: '#053468',
-          900: '#01275f', // Deep Navy from DRIP original logo
-          950: '#00183e',
+          900: '#01275f', // DRIP official navy
+          950: '#00173b', // Government dark banner
         },
         navy: {
           50: '#f0f4fa',
@@ -39,7 +40,7 @@ export default {
           600: '#1d5698',
           700: '#0f407b',
           800: '#093264',
-          900: '#01275f', // DRIP official navy
+          900: '#01275f',
           950: '#00173b',
         },
         agri: {
@@ -52,7 +53,7 @@ export default {
           600: '#057a38',
           700: '#04672c',
           800: '#03592f',
-          900: '#02502a', // Forest green from original logo mark
+          900: '#02502a', // Forest green from official emblem
           950: '#013018',
         },
         gov: {
@@ -70,10 +71,10 @@ export default {
         },
       },
       boxShadow: {
-        'subtle': '0 1px 2px 0 rgba(1, 39, 95, 0.05)',
-        'card': '0 1px 3px 0 rgba(1, 39, 95, 0.06), 0 1px 2px -1px rgba(1, 39, 95, 0.06)',
-        'elevated': '0 4px 12px -2px rgba(1, 39, 95, 0.08), 0 2px 6px -1px rgba(1, 39, 95, 0.04)',
-        'modal': '0 20px 40px -10px rgba(1, 39, 95, 0.25)',
+        'subtle': '0 1px 2px 0 rgba(0, 23, 59, 0.05)',
+        'card': '0 1px 3px 0 rgba(0, 23, 59, 0.06), 0 1px 2px -1px rgba(0, 23, 59, 0.06)',
+        'elevated': '0 4px 12px -2px rgba(0, 23, 59, 0.08), 0 2px 6px -1px rgba(0, 23, 59, 0.04)',
+        'modal': '0 20px 40px -10px rgba(0, 23, 59, 0.25)',
       }
     },
   },
