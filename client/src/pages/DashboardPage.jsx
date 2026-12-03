@@ -18,6 +18,7 @@ import {
   Building2,
 } from 'lucide-react';
 import api from '../api.js';
+import HistoricalBaselinePanel from '../components/ui/HistoricalBaselinePanel.jsx';
 import Button from '../components/ui/Button.jsx';
 import Badge from '../components/ui/Badge.jsx';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/Card.jsx';
@@ -397,6 +398,8 @@ export default function DashboardPage() {
           )}
         </CardContent>
       </Card>
+
+      <HistoricalBaselinePanel />
 
       {/* 5. Scheme Detail Slide-Over Inspector */}
       <SlideOver
