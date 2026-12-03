@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import api from '../api.js';
+import SchemeCandidatesPanel from '../components/SchemeCandidatesPanel.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import Button from '../components/ui/Button.jsx';
 import Badge from '../components/ui/Badge.jsx';
@@ -104,7 +105,7 @@ export default function SchemeRegisterPage() {
       page: String(page),
       pageSize: String(PAGE_SIZE),
     });
-    if (search.trim()) params.set('search', search.trim());
+    if (search.trim()) params.set('q', search.trim());
     if (provinceFilter) params.set('provinceId', provinceFilter);
     if (districtFilter) params.set('districtId', districtFilter);
     if (statusFilter) params.set('status', statusFilter);
@@ -284,6 +285,7 @@ export default function SchemeRegisterPage() {
 
   return (
     <div className="space-y-6">
+      {user?.role === 'Admin' && <SchemeCandidatesPanel onVerified={() => reloadSchemes()} />}
       {/* 1. Official Institutional Page Header */}
       <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
