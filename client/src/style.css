@@ -59,3 +59,23 @@
   box-shadow: 0 2px 8px rgba(0,0,0,0.25);
   border: 2px solid white;
 }
+
+/* Operational screens: align existing workflows with the modern DRIP theme. */
+@layer components {
+  .page-stack { @apply space-y-5; }
+  .page-heading { @apply flex flex-wrap items-center justify-between gap-4; }
+  .page-heading h1 { @apply text-2xl font-bold text-slate-900; }
+  .page-heading p { @apply text-sm text-slate-500 mt-1; }
+  .form-grid { @apply grid grid-cols-1 md:grid-cols-2 gap-4 bg-white border border-slate-200 rounded-xl p-5; }
+  .field-control { @apply flex flex-col gap-2 text-sm font-medium text-slate-700; }
+  .text-input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0982d8]; }
+  .primary-button { @apply inline-flex items-center justify-center rounded-lg bg-[#01275f] px-4 py-2 text-sm font-semibold text-white hover:bg-[#011a40] disabled:opacity-50; }
+  .secondary-button { @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50; }
+  .form-alert { @apply rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700; }
+  .table-scroll { @apply overflow-x-auto rounded-xl border border-slate-200 bg-white; }
+  .data-table { @apply w-full text-left text-sm; }
+  .data-table th { @apply bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-600 whitespace-nowrap; }
+  .data-table td { @apply border-t border-slate-100 px-4 py-3 align-top; }
+  .data-table td .secondary-button { @apply mr-1 mb-1; }
+  .loading-screen { @apply min-h-screen grid place-items-center text-slate-600 text-sm; }
+}
