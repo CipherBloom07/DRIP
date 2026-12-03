@@ -4,9 +4,10 @@
 
 @layer base {
   :root {
-    --brand-primary: #0284c7;
-    --brand-dark: #0f172a;
-    --gov-navy: #102a45;
+    --brand-navy: #01275f;
+    --brand-azure: #0982d8;
+    --brand-green: #02502a;
+    --gov-navy: #011a40;
   }
 
   body {
@@ -38,7 +39,7 @@
 
 .leaflet-popup-content-wrapper {
   border-radius: 0.75rem !important;
-  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15) !important;
+  box-shadow: 0 10px 25px -5px rgba(1, 39, 95, 0.15) !important;
   padding: 0 !important;
   overflow: hidden;
 }
@@ -67,8 +68,8 @@
   .page-heading p { @apply text-sm text-slate-500 mt-1; }
   .form-grid { @apply grid grid-cols-1 md:grid-cols-2 gap-4 bg-white border border-slate-200 rounded-xl p-5; }
   .field-control { @apply flex flex-col gap-2 text-sm font-medium text-slate-700; }
-  .text-input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500; }
-  .primary-button { @apply inline-flex items-center justify-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-50; }
+  .text-input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0982d8]; }
+  .primary-button { @apply inline-flex items-center justify-center rounded-lg bg-[#01275f] px-4 py-2 text-sm font-semibold text-white hover:bg-[#011a40] disabled:opacity-50; }
   .secondary-button { @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50; }
   .form-alert { @apply rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700; }
   .table-scroll { @apply overflow-x-auto rounded-xl border border-slate-200 bg-white; }
