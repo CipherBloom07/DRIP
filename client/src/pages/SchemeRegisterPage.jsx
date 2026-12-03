@@ -1,9 +1,32 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, Droplets, Eye, MapPin, Pencil, Plus, Search, X,
+  AlertTriangle,
+  ArrowUpDown,
+  CheckCircle2,
+  Droplets,
+  ExternalLink,
+  Eye,
+  FileSpreadsheet,
+  Filter,
+  MapPin,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Wrench,
+  X,
 } from 'lucide-react';
 import api from '../api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
+import Button from '../components/ui/Button.jsx';
+import Badge from '../components/ui/Badge.jsx';
+import { Card, CardContent } from '../components/ui/Card.jsx';
+import Input from '../components/ui/Input.jsx';
+import Select from '../components/ui/Select.jsx';
+import Modal from '../components/ui/Modal.jsx';
+import SlideOver from '../components/ui/SlideOver.jsx';
+import Pagination from '../components/ui/Pagination.jsx';
+import EmptyState from '../components/ui/EmptyState.jsx';
 
 const STATUSES = ['Functional', 'Partially functional', 'Non-functional'];
 const EMPTY_FORM = {
@@ -25,12 +48,6 @@ const PAGE_SIZE = 25;
 function formatNumber(value, digits = 0) {
   if (value == null || value === '') return '—';
   return new Intl.NumberFormat(undefined, { maximumFractionDigits: digits }).format(Number(value));
-}
-
-function statusClass(status) {
-  if (status === 'Functional') return 'scheme-status-functional';
-  if (status === 'Non-functional') return 'scheme-status-nonfunctional';
-  return 'scheme-status-partial';
 }
 
 function buildPayload(form) {
@@ -73,7 +90,7 @@ export default function SchemeRegisterPage() {
 
   const query = useMemo(() => {
     const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
-    if (search.trim()) params.set('q', search.trim());
+    if (search.trim()) params.set('search', search.trim());
     if (provinceFilter) params.set('provinceId', provinceFilter);
     if (districtFilter) params.set('districtId', districtFilter);
     if (statusFilter) params.set('status', statusFilter);
@@ -119,7 +136,7 @@ export default function SchemeRegisterPage() {
       } finally {
         if (active) setLoading(false);
       }
-    }, search ? 180 : 0);
+    }, search ? 200 : 0);
     return () => {
       active = false;
       clearTimeout(timer);
@@ -180,7 +197,6 @@ export default function SchemeRegisterPage() {
   async function showDetails(schemeId) {
     setError('');
     setDetailLoading(true);
-    setDetail({ loading: true });
     try {
       const response = await api.get(`/schemes/${schemeId}`);
       setDetail(response.data);
@@ -206,10 +222,10 @@ export default function SchemeRegisterPage() {
       const creating = !editingScheme;
       if (editingScheme) {
         await api.put(`/schemes/${editingScheme.id}`, body);
-        setNotice('Scheme details updated.');
+        setNotice('Scheme details updated successfully.');
       } else {
         await api.post('/schemes', body);
-        setNotice('Scheme added to the register.');
+        setNotice('New scheme added to the national register.');
       }
       setFormOpen(false);
       if (creating && page !== 1) setPage(1);
@@ -238,188 +254,450 @@ export default function SchemeRegisterPage() {
   }
 
   return (
-    <div className="page-stack">
-      <div className="page-heading">
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
-          <div className="eyebrow">IRRIGATION ASSETS</div>
-          <h1>Scheme Register</h1>
-          <p>Search and manage registered irrigation schemes and their locations.</p>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+              Irrigation Scheme Register
+            </h1>
+            <Badge tone="blue" size="sm">{formatNumber(pagination.totalItems)} Schemes</Badge>
+          </div>
+          <p className="text-xs text-slate-500 mt-1">
+            Search, filter, and inspect registered schemes, agricultural acreage, and operational readiness.
+          </p>
         </div>
-        {canEdit && <button className="primary-button" type="button" onClick={openCreate}><Plus size={17} /> Add scheme</button>}
+
+        <div className="flex items-center gap-2">
+          {canEdit && (
+            <Button
+              variant="primary"
+              size="sm"
+              icon={Plus}
+              onClick={openCreate}
+            >
+              Add New Scheme
+            </Button>
+          )}
+        </div>
       </div>
 
-      {notice && <div className="success-banner" role="status">{notice}<button type="button" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={16} /></button></div>}
-      {error && <div className="form-alert page-alert" role="alert">{error}</div>}
+      {notice && (
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{notice}</span>
+          </div>
+          <button type="button" onClick={() => setNotice('')} className="text-emerald-500 hover:text-emerald-700">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
-      <section className="scheme-summary">
-        <div className="scheme-summary-icon"><Droplets size={20} /></div>
-        <div><strong>{loading ? '—' : formatNumber(pagination.totalItems)}</strong><span>Schemes in current results</span></div>
-        <span className="summary-limit">Live register · page {pagination.page} of {Math.max(pagination.totalPages, 1)}</span>
-      </section>
+      {error && (
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <button type="button" onClick={() => setError('')} className="text-rose-500 hover:text-rose-700">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
-      <section className="content-card scheme-register-card">
-        <div className="scheme-toolbar">
-          <label className="search-control">
-            <Search size={17} />
-            <input aria-label="Search schemes" type="search" placeholder="Search scheme name" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
-          </label>
-          <label className="filter-control"><span>Province</span>
-            <select aria-label="Filter schemes by province" value={provinceFilter} onChange={event => { setProvinceFilter(event.target.value); setDistrictFilter(''); setPage(1); }}>
-              <option value="">All provinces</option>
-              {provinces.map(province => <option value={province.id} key={province.id}>{province.name}</option>)}
+      {/* Main Table Card with Toolbar */}
+      <Card>
+        {/* Search & Filter Toolbar */}
+        <div className="p-4 bg-slate-50/75 border-b border-slate-200/80 flex flex-col lg:flex-row items-stretch lg:items-center gap-3 justify-between">
+          <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            {/* Search Input */}
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={e => { setSearch(e.target.value); setPage(1); }}
+                placeholder="Search scheme name or ward..."
+                className="w-full pl-9 pr-4 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-colors placeholder:text-slate-400"
+              />
+            </div>
+
+            {/* Province Filter */}
+            <select
+              value={provinceFilter}
+              onChange={e => { setProvinceFilter(e.target.value); setDistrictFilter(''); setPage(1); }}
+              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+            >
+              <option value="">All Provinces</option>
+              {provinces.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-          </label>
-          <label className="filter-control"><span>District</span>
-            <select aria-label="Filter schemes by district" value={districtFilter} disabled={!provinceFilter} onChange={event => { setDistrictFilter(event.target.value); setPage(1); }}>
-              <option value="">All districts</option>
-              {districts.map(district => <option value={district.id} key={district.id}>{district.name}</option>)}
+
+            {/* District Filter */}
+            <select
+              value={districtFilter}
+              disabled={!provinceFilter}
+              onChange={e => { setDistrictFilter(e.target.value); setPage(1); }}
+              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 disabled:bg-slate-100 disabled:text-slate-400"
+            >
+              <option value="">All Districts</option>
+              {districts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
             </select>
-          </label>
-          <label className="filter-control"><span>Status</span>
-            <select aria-label="Filter schemes by status" value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1); }}>
-              <option value="">All statuses</option>
-              {STATUSES.map(status => <option key={status} value={status}>{status}</option>)}
+
+            {/* Status Filter */}
+            <select
+              value={statusFilter}
+              onChange={e => { setStatusFilter(e.target.value); setPage(1); }}
+              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+            >
+              <option value="">All Statuses</option>
+              {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
-          </label>
+          </div>
+
           {(search || provinceFilter || districtFilter || statusFilter) && (
-            <button type="button" className="clear-filters" onClick={resetFilters}>Clear filters</button>
+            <Button variant="ghost" size="xs" onClick={resetFilters} icon={X}>
+              Clear Filters
+            </Button>
           )}
         </div>
 
-        <div className="table-scroll">
-          <table className="data-table schemes-table">
+        {/* Data Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr><th>Scheme</th><th>District / province</th><th>Area</th><th>Farmers</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr>
+              <tr className="bg-slate-50/50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
+                <th className="px-6 py-3">Scheme Name</th>
+                <th className="px-6 py-3">District & Province</th>
+                <th className="px-6 py-3">Irrigated Area</th>
+                <th className="px-6 py-3">Farmers</th>
+                <th className="px-6 py-3">Water Source</th>
+                <th className="px-6 py-3">Status</th>
+                <th className="px-6 py-3 text-right">Actions</th>
+              </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr><td className="table-message" colSpan="6">Loading scheme register…</td></tr>
-              ) : schemes.length === 0 ? (
-                <tr><td colSpan="6">
-                  <div className="scheme-empty">
-                    <span className="empty-icon"><Droplets size={23} /></span>
-                    <strong>{search || provinceFilter || statusFilter ? 'No matching schemes' : 'No schemes registered yet'}</strong>
-                    <span>{search || provinceFilter || statusFilter ? 'Try another search or clear the current filters.' : 'Add a scheme to begin the register.'}</span>
-                    {canEdit && !search && !provinceFilter && !statusFilter && <button className="secondary-button" type="button" onClick={openCreate}><Plus size={15} /> Add the first scheme</button>}
-                  </div>
-                </td></tr>
-              ) : schemes.map(scheme => (
-                <tr key={scheme.id}>
-                  <td>
-                    <div className="scheme-name-cell">
-                      <span className="scheme-row-icon"><Droplets size={15} /></span>
-                      <span><strong>{scheme.name}</strong><small>{scheme.ward || `Scheme #${scheme.id}`}</small></span>
-                    </div>
-                  </td>
-                  <td><span className="scheme-location"><MapPin size={13} />{scheme.district?.name || 'District unavailable'}</span><small className="province-subline">{scheme.district?.province?.name || 'Province unavailable'}</small></td>
-                  <td>{scheme.hectares == null ? '—' : `${formatNumber(scheme.hectares, 2)} ha`}</td>
-                  <td>{formatNumber(scheme.farmerCount)}</td>
-                  <td><span className={`scheme-status ${statusClass(scheme.status)}`}><span />{scheme.status}</span></td>
-                  <td>
-                    <div className="row-actions">
-                      <button type="button" className="row-action" aria-label={`View ${scheme.name}`} title="View scheme" onClick={() => showDetails(scheme.id)}><Eye size={16} /></button>
-                      {canEdit && <button type="button" className="row-action" aria-label={`Edit ${scheme.name}`} title="Edit scheme" onClick={() => openEdit(scheme)}><Pencil size={16} /></button>}
-                    </div>
+                <tr>
+                  <td colSpan="7" className="p-12 text-center text-slate-400">
+                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-brand-600" />
+                    <span>Loading scheme records...</span>
                   </td>
                 </tr>
-              ))}
+              ) : schemes.length === 0 ? (
+                <tr>
+                  <td colSpan="7" className="p-8">
+                    <EmptyState
+                      icon={Droplets}
+                      title="No matching irrigation schemes found"
+                      description={search || provinceFilter ? "Try adjusting your search filters to find what you're looking for." : "Get started by registering the first scheme into the system."}
+                      actionLabel={canEdit && !search && !provinceFilter ? "Register First Scheme" : undefined}
+                      onAction={openCreate}
+                    />
+                  </td>
+                </tr>
+              ) : (
+                schemes.map((scheme) => (
+                  <tr key={scheme.id} className="hover:bg-slate-50/70 transition-colors group">
+                    <td className="px-6 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+                          <Droplets className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <div className="font-bold text-slate-900 group-hover:text-brand-600 transition-colors">
+                            {scheme.name}
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            {scheme.ward ? `Ward: ${scheme.ward}` : `Scheme #${scheme.id}`}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-3.5">
+                      <div className="flex items-center gap-1.5 text-slate-700 font-medium">
+                        <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span>{scheme.district?.name || 'District unavailable'}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 pl-5">
+                        {scheme.district?.province?.name || 'Province unavailable'}
+                      </div>
+                    </td>
+                    <td className="px-6 py-3.5 font-semibold text-slate-800">
+                      {scheme.hectares == null ? '—' : `${formatNumber(scheme.hectares, 1)} ha`}
+                    </td>
+                    <td className="px-6 py-3.5 font-semibold text-slate-800">
+                      {formatNumber(scheme.farmerCount)}
+                    </td>
+                    <td className="px-6 py-3.5 text-slate-600">
+                      {scheme.waterSource || '—'}
+                    </td>
+                    <td className="px-6 py-3.5">
+                      <Badge tone={scheme.status}>{scheme.status}</Badge>
+                    </td>
+                    <td className="px-6 py-3.5 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => showDetails(scheme.id)}
+                          className="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors"
+                          title="Inspect Scheme"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => openEdit(scheme)}
+                            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+                            title="Edit Scheme"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
-        <div className="scheme-table-footer">
-          <span>{loading ? 'Loading…' : `${schemes.length} shown · ${formatNumber(pagination.totalItems)} total`}</span>
-          <div className="pagination-controls">
-            <button className="secondary-button" type="button" aria-label="Previous page" disabled={page <= 1 || loading} onClick={() => setPage(current => current - 1)}><ArrowLeft size={15} /> Previous</button>
-            <span>Page {page} / {Math.max(pagination.totalPages, 1)}</span>
-            <button className="secondary-button" type="button" aria-label="Next page" disabled={loading || page >= pagination.totalPages} onClick={() => setPage(current => current + 1)}>Next <ArrowRight size={15} /></button>
-          </div>
-        </div>
-      </section>
 
-      {formOpen && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setFormOpen(false); }}>
-          <section className="scheme-modal" role="dialog" aria-modal="true" aria-labelledby="scheme-modal-title">
-            <div className="modal-heading">
-              <div><div className="eyebrow">{editingScheme ? 'UPDATE REGISTER' : 'NEW REGISTER ENTRY'}</div><h2 id="scheme-modal-title">{editingScheme ? 'Edit scheme' : 'Add an irrigation scheme'}</h2></div>
-              <button type="button" className="icon-button" aria-label="Close dialog" onClick={() => setFormOpen(false)}><X size={20} /></button>
-            </div>
-            <form onSubmit={submitScheme}>
-              <div className="form-grid scheme-form-grid">
-                <label className="field-control full-span"><span>Scheme name</span><input className="text-input" value={form.name} required minLength={2} maxLength={150} onChange={event => updateForm('name', event.target.value)} placeholder="e.g. Riverside Irrigation Scheme" /></label>
-                <label className="field-control"><span>Province</span>
-                  <select className="text-input" value={form.provinceId} required onChange={event => updateForm('provinceId', event.target.value)}>
-                    <option value="">Select province</option>
-                    {provinces.map(province => <option value={province.id} key={province.id}>{province.name}</option>)}
-                  </select>
-                </label>
-                <label className="field-control"><span>District</span>
-                  <select className="text-input" value={form.districtId} required disabled={!form.provinceId} onChange={event => updateForm('districtId', event.target.value)}>
-                    <option value="">Select district</option>
-                    {districts.map(district => <option value={district.id} key={district.id}>{district.name}</option>)}
-                  </select>
-                </label>
-                <label className="field-control"><span>Ward <small>Optional</small></span><input className="text-input" value={form.ward} maxLength={50} onChange={event => updateForm('ward', event.target.value)} placeholder="Ward or local area" /></label>
-                <label className="field-control"><span>Water source <small>Optional</small></span><input className="text-input" value={form.waterSource} maxLength={100} onChange={event => updateForm('waterSource', event.target.value)} placeholder="River, dam, borehole…" /></label>
-                <label className="field-control"><span>Area (hectares) <small>Optional</small></span><input className="text-input" type="number" min="0" max="99999999.99" step="0.01" value={form.hectares} onChange={event => updateForm('hectares', event.target.value)} /></label>
-                <label className="field-control"><span>Year established <small>Optional</small></span><input className="text-input" type="number" min="1800" max={new Date().getFullYear()} step="1" value={form.yearEstablished} onChange={event => updateForm('yearEstablished', event.target.value)} /></label>
-                <label className="field-control"><span>Farmers</span><input className="text-input" type="number" min="0" step="1" value={form.farmerCount} onChange={event => updateForm('farmerCount', event.target.value)} /></label>
-                <label className="field-control"><span>Plots</span><input className="text-input" type="number" min="0" step="1" value={form.plotCount} onChange={event => updateForm('plotCount', event.target.value)} /></label>
-                <label className="field-control"><span>Latitude <small>Optional</small></span><input className="text-input" type="number" min="-90" max="90" step="0.000001" value={form.gpsLat} onChange={event => updateForm('gpsLat', event.target.value)} placeholder="-17.8252" /></label>
-                <label className="field-control"><span>Longitude <small>Optional</small></span><input className="text-input" type="number" min="-180" max="180" step="0.000001" value={form.gpsLng} onChange={event => updateForm('gpsLng', event.target.value)} placeholder="31.0530" /></label>
-                <label className="field-control"><span>Operational status</span>
-                  <select className="text-input" value={form.status} onChange={event => updateForm('status', event.target.value)}>
-                    {STATUSES.map(status => <option key={status} value={status}>{status}</option>)}
-                  </select>
-                </label>
-              </div>
-              <p className="scheme-form-hint">Latitude and longitude must be entered together. Coordinates and area are optional.</p>
-              {error && <div className="form-alert" role="alert">{error}</div>}
-              <div className="modal-actions">
-                <button className="secondary-button" type="button" onClick={() => setFormOpen(false)}>Cancel</button>
-                <button className="primary-button" type="submit" disabled={saving}>{saving ? 'Saving…' : editingScheme ? 'Save changes' : 'Add scheme'}</button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
+        {/* Pagination */}
+        <Pagination
+          page={page}
+          totalPages={pagination.totalPages}
+          totalItems={pagination.totalItems}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+        />
+      </Card>
 
-      {detail && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setDetail(null); }}>
-          <section className="scheme-modal scheme-detail-modal" role="dialog" aria-modal="true" aria-labelledby="scheme-detail-title">
-            <div className="modal-heading">
-              <div><div className="eyebrow">REGISTERED SCHEME</div><h2 id="scheme-detail-title">{detail.loading ? 'Loading scheme…' : detail.scheme.name}</h2></div>
-              <button type="button" className="icon-button" aria-label="Close details" onClick={() => setDetail(null)}><X size={20} /></button>
+      {/* SlideOver Scheme Detail Inspector */}
+      <SlideOver
+        isOpen={Boolean(detail)}
+        onClose={() => setDetail(null)}
+        title={detail?.scheme?.name || 'Scheme Inspector'}
+        subtitle={`Registered in ${detail?.scheme?.district?.name || 'District'}, ${detail?.scheme?.district?.province?.name || 'Province'}`}
+      >
+        {detail?.scheme && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <span className="text-xs font-bold text-slate-400 uppercase">Operational Status</span>
+              <Badge tone={detail.scheme.status}>{detail.scheme.status}</Badge>
             </div>
-            {detail.loading ? <div className="scheme-detail-loading">Loading scheme details…</div> : (
-              <>
-                <div className="scheme-detail-status"><span className={`scheme-status ${statusClass(detail.scheme.status)}`}><span />{detail.scheme.status}</span></div>
-                <div className="scheme-detail-grid">
-                  <DetailItem label="Province" value={detail.scheme.district?.province?.name} />
-                  <DetailItem label="District" value={detail.scheme.district?.name} />
-                  <DetailItem label="Ward" value={detail.scheme.ward} />
-                  <DetailItem label="Water source" value={detail.scheme.waterSource} />
-                  <DetailItem label="Area" value={detail.scheme.hectares == null ? null : `${formatNumber(detail.scheme.hectares, 2)} ha`} />
-                  <DetailItem label="Year established" value={detail.scheme.yearEstablished} />
-                  <DetailItem label="Farmers" value={formatNumber(detail.scheme.farmerCount)} />
-                  <DetailItem label="Plots" value={formatNumber(detail.scheme.plotCount)} />
-                  <DetailItem label="Coordinates" value={detail.scheme.gpsLat == null ? null : `${detail.scheme.gpsLat}, ${detail.scheme.gpsLng}`} />
+
+            {/* Quick Metrics */}
+            <div className="grid grid-cols-3 gap-3">
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
+                <div className="text-[10px] font-bold text-slate-400 uppercase">Hectares</div>
+                <div className="text-base font-extrabold text-slate-900 mt-0.5">
+                  {detail.scheme.hectares ? `${formatNumber(detail.scheme.hectares, 1)} ha` : '—'}
                 </div>
-                <div className="scheme-related-counts">
-                  <span><strong>{detail.relatedRecords.equipmentCount}</strong> Equipment</span>
-                  <span><strong>{detail.relatedRecords.inspectionCount}</strong> Inspections</span>
-                  <span><strong>{detail.relatedRecords.faultCount}</strong> Faults</span>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
+                <div className="text-[10px] font-bold text-slate-400 uppercase">Farmers</div>
+                <div className="text-base font-extrabold text-slate-900 mt-0.5">
+                  {formatNumber(detail.scheme.farmerCount)}
                 </div>
-                {canEdit && <div className="modal-actions"><button className="secondary-button" type="button" onClick={() => { const scheme = detail.scheme; setDetail(null); openEdit(scheme); }}><Pencil size={15} /> Edit scheme</button></div>}
-              </>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
+                <div className="text-[10px] font-bold text-slate-400 uppercase">Plots</div>
+                <div className="text-base font-extrabold text-slate-900 mt-0.5">
+                  {formatNumber(detail.scheme.plotCount)}
+                </div>
+              </div>
+            </div>
+
+            {/* Metadata Fields */}
+            <div className="space-y-3 text-xs">
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Ward:</span>
+                <span className="font-semibold text-slate-800">{detail.scheme.ward || '—'}</span>
+              </div>
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Water Source:</span>
+                <span className="font-semibold text-slate-800">{detail.scheme.waterSource || '—'}</span>
+              </div>
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Year Established:</span>
+                <span className="font-semibold text-slate-800">{detail.scheme.yearEstablished || '—'}</span>
+              </div>
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">GPS Coordinates:</span>
+                <span className="font-mono text-slate-800">
+                  {detail.scheme.gpsLat && detail.scheme.gpsLng
+                    ? `${detail.scheme.gpsLat}, ${detail.scheme.gpsLng}`
+                    : 'Not recorded'}
+                </span>
+              </div>
+            </div>
+
+            {/* Related Modules Summary */}
+            <div className="p-4 bg-brand-50/50 rounded-xl border border-brand-100 space-y-2">
+              <div className="text-xs font-bold text-brand-900 uppercase tracking-wider">Related Asset Records</div>
+              <div className="grid grid-cols-3 gap-2 pt-1">
+                <div className="p-2 bg-white rounded-lg border border-brand-100 text-center">
+                  <div className="text-lg font-bold text-brand-700">{detail.relatedRecords?.equipmentCount ?? 0}</div>
+                  <div className="text-[10px] text-slate-500">Equipment</div>
+                </div>
+                <div className="p-2 bg-white rounded-lg border border-brand-100 text-center">
+                  <div className="text-lg font-bold text-emerald-700">{detail.relatedRecords?.inspectionCount ?? 0}</div>
+                  <div className="text-[10px] text-slate-500">Inspections</div>
+                </div>
+                <div className="p-2 bg-white rounded-lg border border-brand-100 text-center">
+                  <div className="text-lg font-bold text-rose-700">{detail.relatedRecords?.faultCount ?? 0}</div>
+                  <div className="text-[10px] text-slate-500">Faults</div>
+                </div>
+              </div>
+            </div>
+
+            {canEdit && (
+              <div className="pt-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="w-full"
+                  icon={Pencil}
+                  onClick={() => {
+                    const sc = detail.scheme;
+                    setDetail(null);
+                    openEdit(sc);
+                  }}
+                >
+                  Edit Scheme Record
+                </Button>
+              </div>
             )}
-          </section>
-        </div>
-      )}
-      {detailLoading && <span className="sr-only" role="status">Loading scheme detail.</span>}
+          </div>
+        )}
+      </SlideOver>
+
+      {/* Add / Edit Scheme Modal */}
+      <Modal
+        isOpen={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={editingScheme ? `Edit Scheme: ${editingScheme.name}` : 'Register New Irrigation Scheme'}
+        description="Fill in geographic location, agricultural scale, and operational status."
+      >
+        <form onSubmit={submitScheme} className="space-y-4">
+          <Input
+            label="Scheme Name"
+            required
+            value={form.name}
+            onChange={e => updateForm('name', e.target.value)}
+            placeholder="e.g. Nyanyadzi Irrigation Scheme"
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Select
+              label="Province"
+              required
+              value={form.provinceId}
+              onChange={e => updateForm('provinceId', e.target.value)}
+            >
+              <option value="">Select Province</option>
+              {provinces.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Select>
+
+            <Select
+              label="District"
+              required
+              disabled={!form.provinceId}
+              value={form.districtId}
+              onChange={e => updateForm('districtId', e.target.value)}
+            >
+              <option value="">Select District</option>
+              {districts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="Ward (Optional)"
+              value={form.ward}
+              onChange={e => updateForm('ward', e.target.value)}
+              placeholder="e.g. Ward 12"
+            />
+            <Input
+              label="Water Source (Optional)"
+              value={form.waterSource}
+              onChange={e => updateForm('waterSource', e.target.value)}
+              placeholder="e.g. Save River, Dam, Borehole"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <Input
+              label="Area (Hectares)"
+              type="number"
+              step="0.1"
+              value={form.hectares}
+              onChange={e => updateForm('hectares', e.target.value)}
+              placeholder="0.0"
+            />
+            <Input
+              label="Farmers"
+              type="number"
+              value={form.farmerCount}
+              onChange={e => updateForm('farmerCount', e.target.value)}
+              placeholder="0"
+            />
+            <Input
+              label="Plots"
+              type="number"
+              value={form.plotCount}
+              onChange={e => updateForm('plotCount', e.target.value)}
+              placeholder="0"
+            />
+            <Input
+              label="Est. Year"
+              type="number"
+              value={form.yearEstablished}
+              onChange={e => updateForm('yearEstablished', e.target.value)}
+              placeholder="2018"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="GPS Latitude"
+              type="number"
+              step="0.000001"
+              value={form.gpsLat}
+              onChange={e => updateForm('gpsLat', e.target.value)}
+              placeholder="-19.0154"
+            />
+            <Input
+              label="GPS Longitude"
+              type="number"
+              step="0.000001"
+              value={form.gpsLng}
+              onChange={e => updateForm('gpsLng', e.target.value)}
+              placeholder="29.1549"
+            />
+          </div>
+
+          <Select
+            label="Operational Status"
+            value={form.status}
+            onChange={e => updateForm('status', e.target.value)}
+          >
+            {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+          </Select>
+
+          <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
+            <Button variant="secondary" onClick={() => setFormOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" type="submit" loading={saving}>
+              {editingScheme ? 'Save Changes' : 'Register Scheme'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
-}
-
-function DetailItem({ label, value }) {
-  return <div className="scheme-detail-item"><span>{label}</span><strong>{value == null || value === '' ? '—' : value}</strong></div>;
 }

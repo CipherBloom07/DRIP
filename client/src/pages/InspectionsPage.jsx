@@ -1,9 +1,33 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, CalendarDays, Camera, ClipboardCheck, Eye, Plus, X,
+  AlertTriangle,
+  Calendar,
+  Camera,
+  CheckCircle2,
+  ClipboardCheck,
+  Eye,
+  FileText,
+  Image as ImageIcon,
+  MapPin,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Upload,
+  User,
+  Waves,
+  X,
 } from 'lucide-react';
 import api from '../api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
+import Button from '../components/ui/Button.jsx';
+import Badge from '../components/ui/Badge.jsx';
+import { Card } from '../components/ui/Card.jsx';
+import Input from '../components/ui/Input.jsx';
+import Select from '../components/ui/Select.jsx';
+import Modal from '../components/ui/Modal.jsx';
+import SlideOver from '../components/ui/SlideOver.jsx';
+import Pagination from '../components/ui/Pagination.jsx';
+import EmptyState from '../components/ui/EmptyState.jsx';
 
 const CONDITIONS = ['Good', 'Fair', 'Poor'];
 const PAGE_SIZE = 25;
@@ -14,10 +38,6 @@ const EMPTY_FORM = {
   notes: '',
   items: [{ ...EMPTY_ITEM }],
 };
-
-function conditionClass(condition) {
-  return `inspection-condition inspection-condition-${condition.toLowerCase()}`;
-}
 
 export default function InspectionsPage() {
   const { user } = useAuth();
@@ -84,6 +104,20 @@ export default function InspectionsPage() {
     }));
   }
 
+  function addItem() {
+    setForm(current => ({
+      ...current,
+      items: [...current.items, { ...EMPTY_ITEM }],
+    }));
+  }
+
+  function removeItem(index) {
+    setForm(current => ({
+      ...current,
+      items: current.items.filter((_, itemIndex) => itemIndex !== index),
+    }));
+  }
+
   function openCreate() {
     setForm({ ...EMPTY_FORM, items: [{ ...EMPTY_ITEM }] });
     setError('');
@@ -111,15 +145,11 @@ export default function InspectionsPage() {
       setNotice('Inspection recorded successfully.');
       setPage(1);
       setDetail(response.data.inspection);
-      try {
-        const listParams = new URLSearchParams(query);
-        listParams.set('page', '1');
-        const listResponse = await api.get(`/inspections?${listParams.toString()}`);
-        setInspections(listResponse.data.inspections);
-        setPagination(listResponse.data.pagination);
-      } catch (requestError) {
-        setError(requestError.response?.data?.error || 'Inspection was saved, but the register could not be refreshed.');
-      }
+      const listParams = new URLSearchParams(query);
+      listParams.set('page', '1');
+      const listResponse = await api.get(`/inspections?${listParams.toString()}`);
+      setInspections(listResponse.data.inspections);
+      setPagination(listResponse.data.pagination);
     } catch (requestError) {
       setError(requestError.response?.data?.error || 'Could not save the inspection.');
     } finally {
@@ -158,7 +188,7 @@ export default function InspectionsPage() {
       const response = await api.get(`/inspections/${detail.id}`);
       setDetail(response.data.inspection);
       setPhotoFiles([]);
-      setNotice('Inspection photos uploaded.');
+      setNotice('Inspection site photos uploaded successfully.');
     } catch (requestError) {
       setPhotoError(requestError.response?.data?.error || 'Could not upload inspection photos.');
     } finally {
@@ -177,167 +207,434 @@ export default function InspectionsPage() {
   const hasFilters = schemeFilter || conditionFilter || fromDate || toDate;
 
   return (
-    <div className="page-stack">
-      <div className="page-heading">
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
-          <div className="eyebrow">FIELD OPERATIONS</div>
-          <h1>Inspections</h1>
-          <p>Record scheme condition, checklist findings, and supporting site photos.</p>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+              Field Inspections & Audits
+            </h1>
+            <Badge tone="blue" size="sm">{pagination.totalItems} Records</Badge>
+          </div>
+          <p className="text-xs text-slate-500 mt-1">
+            Standardized technical checklists, condition ratings, and photographic site evidence.
+          </p>
         </div>
-        {canCreate && <button className="primary-button" type="button" onClick={openCreate}><Plus size={17} /> Record inspection</button>}
+
+        <div className="flex items-center gap-2">
+          {canCreate && (
+            <Button
+              variant="primary"
+              size="sm"
+              icon={Plus}
+              onClick={openCreate}
+            >
+              Log Field Inspection
+            </Button>
+          )}
+        </div>
       </div>
 
-      {notice && <div className="success-banner" role="status">{notice}<button type="button" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={16} /></button></div>}
-      {error && <div className="form-alert page-alert" role="alert">{error}</div>}
+      {notice && (
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{notice}</span>
+          </div>
+          <button type="button" onClick={() => setNotice('')} className="text-emerald-500 hover:text-emerald-700">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
-      <section className="equipment-summary">
-        <div className="equipment-summary-icon"><ClipboardCheck size={20} /></div>
-        <div><strong>{loading ? '—' : new Intl.NumberFormat().format(pagination.totalItems)}</strong><span>Inspections in current results</span></div>
-        <span className="summary-limit">Live register · page {pagination.page} of {Math.max(pagination.totalPages, 1)}</span>
-      </section>
+      {error && (
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <button type="button" onClick={() => setError('')} className="text-rose-500 hover:text-rose-700">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
-      <section className="content-card equipment-register-card">
-        <div className="equipment-toolbar inspection-toolbar">
-          <label className="filter-control"><span>Scheme</span>
-            <select aria-label="Filter inspections by scheme" value={schemeFilter} onChange={event => { setSchemeFilter(event.target.value); setPage(1); }}>
-              <option value="">All schemes</option>
-              {schemes.map(scheme => <option value={scheme.id} key={scheme.id}>{scheme.name}</option>)}
+      {/* Main Table Card with Toolbar */}
+      <Card>
+        <div className="p-4 bg-slate-50/75 border-b border-slate-200/80 flex flex-col lg:flex-row items-stretch lg:items-center gap-3 justify-between">
+          <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            {/* Scheme Filter */}
+            <select
+              value={schemeFilter}
+              onChange={e => { setSchemeFilter(e.target.value); setPage(1); }}
+              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 max-w-xs"
+            >
+              <option value="">All Schemes</option>
+              {schemes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
-          </label>
-          <label className="filter-control"><span>Condition</span>
-            <select aria-label="Filter inspections by condition" value={conditionFilter} onChange={event => { setConditionFilter(event.target.value); setPage(1); }}>
-              <option value="">All conditions</option>
-              {CONDITIONS.map(condition => <option key={condition} value={condition}>{condition}</option>)}
+
+            {/* Condition Filter */}
+            <select
+              value={conditionFilter}
+              onChange={e => { setConditionFilter(e.target.value); setPage(1); }}
+              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+            >
+              <option value="">All Overall Conditions</option>
+              {CONDITIONS.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
-          </label>
-          <label className="filter-control inspection-date-filter"><span>From</span><input aria-label="Inspection date from" type="date" value={fromDate} onChange={event => { setFromDate(event.target.value); setPage(1); }} /></label>
-          <label className="filter-control inspection-date-filter"><span>To</span><input aria-label="Inspection date to" type="date" value={toDate} onChange={event => { setToDate(event.target.value); setPage(1); }} /></label>
-          {hasFilters && <button type="button" className="clear-filters" onClick={clearFilters}>Clear filters</button>}
+
+            {/* Date Filters */}
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={fromDate}
+                onChange={e => { setFromDate(e.target.value); setPage(1); }}
+                className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                title="From Date"
+              />
+              <span className="text-xs text-slate-400">to</span>
+              <input
+                type="date"
+                value={toDate}
+                onChange={e => { setToDate(e.target.value); setPage(1); }}
+                className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                title="To Date"
+              />
+            </div>
+          </div>
+
+          {hasFilters && (
+            <Button variant="ghost" size="xs" onClick={clearFilters} icon={X}>
+              Clear Filters
+            </Button>
+          )}
         </div>
 
-        <div className="table-scroll equipment-table-scroll">
-          <table className="data-table inspection-table">
-            <thead><tr><th>Inspection</th><th>Scheme / location</th><th>Overall condition</th><th>Checklist</th><th>Officer</th><th><span className="sr-only">Actions</span></th></tr></thead>
-            <tbody>
-              {loading ? <tr><td className="table-message" colSpan="6">Loading inspection register…</td></tr>
-                : inspections.length === 0 ? (
-                  <tr><td colSpan="6"><div className="equipment-empty">
-                    <span className="empty-icon"><ClipboardCheck size={23} /></span>
-                    <strong>{hasFilters ? 'No matching inspections' : 'No inspections recorded yet'}</strong>
-                    <span>{hasFilters ? 'Try another filter or clear the current filters.' : 'Record a field inspection to begin the register.'}</span>
-                    {canCreate && !hasFilters && <button className="secondary-button" type="button" onClick={openCreate}><Plus size={15} /> Record the first inspection</button>}
-                  </div></td></tr>
-                ) : inspections.map(inspection => (
-                  <tr key={inspection.id}>
-                    <td><div className="inspection-date-cell"><span className="inspection-row-icon"><CalendarDays size={15} /></span><span><strong>{inspection.inspectionDate}</strong><small>Inspection #{inspection.id}</small></span></div></td>
-                    <td><span className="equipment-scheme-name">{inspection.scheme?.name || 'Scheme unavailable'}</span><small className="equipment-location">{inspection.scheme?.district?.name || 'District unavailable'}{inspection.scheme?.district?.province?.name ? ` · ${inspection.scheme.district.province.name}` : ''}</small></td>
-                    <td><span className={conditionClass(inspection.overallCondition)}><span />{inspection.overallCondition}</span></td>
-                    <td>{inspection.items?.length || 0} items</td>
-                    <td>{inspection.officer?.fullName || 'Staff unavailable'}</td>
-                    <td><button type="button" className="row-action" aria-label={`View inspection ${inspection.id}`} title="View inspection" onClick={() => showDetails(inspection.id)}><Eye size={16} /></button></td>
+        {/* Inspections Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="bg-slate-50/50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
+                <th className="px-6 py-3">Inspection Date</th>
+                <th className="px-6 py-3">Irrigation Scheme</th>
+                <th className="px-6 py-3">Inspector</th>
+                <th className="px-6 py-3">Overall Rating</th>
+                <th className="px-6 py-3">Checklist Items</th>
+                <th className="px-6 py-3">Photos</th>
+                <th className="px-6 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                <tr>
+                  <td colSpan="7" className="p-12 text-center text-slate-400">
+                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-brand-600" />
+                    <span>Loading inspection logs...</span>
+                  </td>
+                </tr>
+              ) : inspections.length === 0 ? (
+                <tr>
+                  <td colSpan="7" className="p-8">
+                    <EmptyState
+                      icon={ClipboardCheck}
+                      title="No inspection records found"
+                      description="No field inspections match your current filter criteria."
+                      actionLabel={canCreate ? "Record New Inspection" : undefined}
+                      onAction={openCreate}
+                    />
+                  </td>
+                </tr>
+              ) : (
+                inspections.map((insp) => (
+                  <tr key={insp.id} className="hover:bg-slate-50/70 transition-colors group">
+                    <td className="px-6 py-3.5">
+                      <div className="flex items-center gap-2 font-bold text-slate-900">
+                        <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{insp.inspectionDate}</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 pl-5.5">Log #{insp.id}</div>
+                    </td>
+                    <td className="px-6 py-3.5 font-medium text-slate-700">
+                      <div className="flex items-center gap-1.5 font-semibold text-slate-800">
+                        <Waves className="w-3.5 h-3.5 text-brand-500 shrink-0" />
+                        <span>{insp.scheme?.name || 'Unknown Scheme'}</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 pl-5">
+                        {insp.scheme?.district?.name || ''}
+                      </div>
+                    </td>
+                    <td className="px-6 py-3.5 text-slate-700">
+                      <div className="flex items-center gap-1.5">
+                        <User className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{insp.inspector?.fullName || insp.inspector?.username || 'Field Officer'}</span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-3.5">
+                      <Badge tone={insp.overallCondition}>{insp.overallCondition}</Badge>
+                    </td>
+                    <td className="px-6 py-3.5 font-semibold text-slate-700">
+                      {insp.items?.length ?? 0} audited
+                    </td>
+                    <td className="px-6 py-3.5">
+                      <span className="inline-flex items-center gap-1 text-slate-600">
+                        <Camera className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{insp.photos?.length ?? 0}</span>
+                      </span>
+                    </td>
+                    <td className="px-6 py-3.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => showDetails(insp.id)}
+                        className="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors inline-flex items-center gap-1 font-semibold"
+                        title="View Full Report"
+                      >
+                        <Eye className="w-4 h-4" />
+                        <span className="hidden sm:inline">Inspect</span>
+                      </button>
+                    </td>
                   </tr>
-                ))}
+                ))
+              )}
             </tbody>
           </table>
         </div>
-        <div className="equipment-table-footer">
-          <span>{loading ? 'Loading…' : `${inspections.length} shown · ${new Intl.NumberFormat().format(pagination.totalItems)} total`}</span>
-          <div className="pagination-controls">
-            <button className="secondary-button" type="button" aria-label="Previous page" disabled={page <= 1 || loading} onClick={() => setPage(current => current - 1)}><ArrowLeft size={15} /> Previous</button>
-            <span>Page {page} / {Math.max(pagination.totalPages, 1)}</span>
-            <button className="secondary-button" type="button" aria-label="Next page" disabled={loading || page >= pagination.totalPages} onClick={() => setPage(current => current + 1)}>Next <ArrowRight size={15} /></button>
-          </div>
-        </div>
-      </section>
 
-      {formOpen && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setFormOpen(false); }}>
-          <section className="equipment-modal inspection-modal" role="dialog" aria-modal="true" aria-labelledby="inspection-modal-title">
-            <div className="modal-heading">
-              <div><div className="eyebrow">FIELD RECORD</div><h2 id="inspection-modal-title">Record an inspection</h2></div>
-              <button type="button" className="icon-button" aria-label="Close dialog" disabled={saving} onClick={() => setFormOpen(false)}><X size={20} /></button>
+        <Pagination
+          page={page}
+          totalPages={pagination.totalPages}
+          totalItems={pagination.totalItems}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+        />
+      </Card>
+
+      {/* Inspection Detail SlideOver */}
+      <SlideOver
+        isOpen={Boolean(detail && !detail.loading)}
+        onClose={() => setDetail(null)}
+        title={`Inspection Report: ${detail?.scheme?.name || 'Scheme'}`}
+        subtitle={`Conducted on ${detail?.inspectionDate} by ${detail?.inspector?.fullName || detail?.inspector?.username || 'Officer'}`}
+        width="max-w-2xl"
+      >
+        {detail && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <span className="text-xs font-bold text-slate-400 uppercase">Overall Assessed Condition</span>
+              <Badge tone={detail.overallCondition}>{detail.overallCondition}</Badge>
             </div>
-            <form onSubmit={submitInspection}>
-              <div className="form-grid equipment-form-grid">
-                <label className="field-control"><span>Irrigation scheme</span>
-                  <select className="text-input" value={form.schemeId} required onChange={event => setForm(current => ({ ...current, schemeId: event.target.value }))}>
-                    <option value="">Select scheme</option>
-                    {schemes.map(scheme => <option value={scheme.id} key={scheme.id}>{scheme.name}</option>)}
-                  </select>
-                </label>
-                <label className="field-control"><span>Inspection date</span><input className="text-input" type="date" max={new Date().toISOString().slice(0, 10)} value={form.inspectionDate} required onChange={event => setForm(current => ({ ...current, inspectionDate: event.target.value }))} /></label>
-                <div className="field-control full-span inspection-checklist">
-                  <div className="inspection-checklist-heading"><span>Checklist</span><small>Overall condition is calculated from the worst item.</small></div>
-                  {form.items.map((item, index) => (
-                    <div className="inspection-item-input" key={index}>
-                      <label className="field-control"><span>Item</span><input className="text-input" required minLength={2} maxLength={150} value={item.itemName} onChange={event => updateItem(index, 'itemName', event.target.value)} placeholder="e.g. Main canal" /></label>
-                      <label className="field-control"><span>Condition</span><select className="text-input" value={item.condition} onChange={event => updateItem(index, 'condition', event.target.value)}>{CONDITIONS.map(condition => <option key={condition}>{condition}</option>)}</select></label>
-                      <label className="field-control inspection-item-notes"><span>Finding <small>Optional</small></span><input className="text-input" maxLength={2000} value={item.notes} onChange={event => updateItem(index, 'notes', event.target.value)} placeholder="Brief observation" /></label>
-                      {form.items.length > 1 && <button className="row-action inspection-remove-item" type="button" aria-label={`Remove checklist item ${index + 1}`} onClick={() => setForm(current => ({ ...current, items: current.items.filter((_, itemIndex) => itemIndex !== index) }))}><X size={16} /></button>}
+
+            {detail.notes && (
+              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
+                <div className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Inspector Notes</div>
+                <p className="text-xs text-slate-600 leading-relaxed">{detail.notes}</p>
+              </div>
+            )}
+
+            {/* Checklist Items Table */}
+            <div>
+              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                <ClipboardCheck className="w-4 h-4 text-brand-600" />
+                <span>Technical Checklist Items ({detail.items?.length || 0})</span>
+              </h3>
+              <div className="overflow-hidden border border-slate-200 rounded-xl">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
+                      <th className="px-4 py-2.5">Item Checked</th>
+                      <th className="px-4 py-2.5">Condition</th>
+                      <th className="px-4 py-2.5">Findings</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {detail.items && detail.items.length > 0 ? (
+                      detail.items.map((item, idx) => (
+                        <tr key={item.id || idx}>
+                          <td className="px-4 py-2.5 font-bold text-slate-800">{item.itemName}</td>
+                          <td className="px-4 py-2.5">
+                            <Badge tone={item.condition} size="sm">{item.condition}</Badge>
+                          </td>
+                          <td className="px-4 py-2.5 text-slate-600">{item.notes || '—'}</td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan="3" className="px-4 py-4 text-center text-slate-400">No checklist items recorded.</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Site Photos Gallery & Upload */}
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <Camera className="w-4 h-4 text-brand-600" />
+                  <span>Site Photos ({detail.photos?.length || 0})</span>
+                </h3>
+              </div>
+
+              {/* Photos Grid */}
+              {detail.photos && detail.photos.length > 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
+                  {detail.photos.map((photo, i) => (
+                    <div key={photo.id || i} className="group relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-video">
+                      <img
+                        src={photo.url || photo.filePath}
+                        alt="Inspection Site Evidence"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                      />
                     </div>
                   ))}
-                  {form.items.length < 50 && <button className="secondary-button inspection-add-item" type="button" onClick={() => setForm(current => ({ ...current, items: [...current.items, { ...EMPTY_ITEM }] }))}><Plus size={15} /> Add checklist item</button>}
                 </div>
-                <label className="field-control full-span"><span>Inspection notes <small>Optional</small></span><textarea className="text-input equipment-notes-input" maxLength={5000} value={form.notes} onChange={event => setForm(current => ({ ...current, notes: event.target.value }))} placeholder="General observations from the site visit" /></label>
-              </div>
-              {error && <div className="form-alert" role="alert">{error}</div>}
-              <div className="modal-actions">
-                <button className="secondary-button" type="button" disabled={saving} onClick={() => setFormOpen(false)}>Cancel</button>
-                <button className="primary-button" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save inspection'}</button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
+              ) : (
+                <div className="py-6 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200 mb-4">
+                  No photographic site evidence uploaded yet.
+                </div>
+              )}
 
-      {detail && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setDetail(null); }}>
-          <section className="equipment-modal equipment-detail-modal" role="dialog" aria-modal="true" aria-labelledby="inspection-detail-title">
-            <div className="modal-heading">
-              <div><div className="eyebrow">INSPECTION RECORD</div><h2 id="inspection-detail-title">{detail.loading ? 'Loading inspection…' : `Inspection #${detail.id}`}</h2></div>
-              <button type="button" className="icon-button" aria-label="Close details" onClick={() => setDetail(null)}><X size={20} /></button>
+              {/* Upload Dropzone Form */}
+              <form onSubmit={uploadPhotos} className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                <div className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Attach New Inspection Photos
+                </div>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  onChange={e => setPhotoFiles(Array.from(e.target.files || []))}
+                  className="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 cursor-pointer"
+                />
+                {photoError && <p className="text-xs text-rose-600 font-medium">{photoError}</p>}
+                <div className="flex justify-end">
+                  <Button
+                    variant="primary"
+                    size="xs"
+                    type="submit"
+                    icon={Upload}
+                    loading={photoSaving}
+                    disabled={photoFiles.length === 0}
+                  >
+                    Upload {photoFiles.length > 0 ? `(${photoFiles.length}) Photos` : ''}
+                  </Button>
+                </div>
+              </form>
             </div>
-            {detail.loading ? <div className="scheme-detail-loading">Loading inspection details…</div> : (
-              <>
-                <div className="equipment-detail-status"><span className={conditionClass(detail.overallCondition)}><span />{detail.overallCondition}</span><span><CalendarDays size={13} /> {detail.inspectionDate}</span></div>
-                <div className="equipment-detail-grid">
-                  <DetailItem label="Scheme" value={detail.scheme?.name} />
-                  <DetailItem label="District" value={detail.scheme?.district?.name} />
-                  <DetailItem label="Province" value={detail.scheme?.district?.province?.name} />
-                  <DetailItem label="Officer" value={detail.officer?.fullName} />
-                  <DetailItem label="Notes" value={detail.notes} />
-                </div>
-                <div className="equipment-service-heading"><div><h3>Checklist</h3><span>{detail.items.length} recorded items</span></div></div>
-                <div className="inspection-checklist-results">
-                  {detail.items.map(item => <article className="inspection-result-item" key={item.id}>
-                    <div><strong>{item.itemName}</strong>{item.notes && <span>{item.notes}</span>}</div>
-                    <span className={conditionClass(item.condition)}><span />{item.condition}</span>
-                  </article>)}
-                </div>
-                <div className="equipment-service-heading"><div><h3>Site photos</h3><span>{detail.photos.length} attached</span></div></div>
-                {detail.photos.length > 0 && <div className="inspection-photo-grid">
-                  {detail.photos.map(photo => <a href={photo.url} target="_blank" rel="noreferrer" key={photo.id}>
-                    <img src={photo.url} alt={photo.originalName || `Inspection ${detail.id} site`} loading="lazy" />
-                    <span>{photo.originalName || 'Site photo'}</span>
-                  </a>)}
-                </div>}
-                {canCreate && <form className="inspection-photo-form" onSubmit={uploadPhotos}>
-                  <label className="field-control"><span>Add site photos <small>JPEG, PNG or WebP · up to 10 files</small></span><input className="text-input" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event => { setPhotoFiles(Array.from(event.target.files || [])); setPhotoError(''); }} /></label>
-                  {photoError && <div className="form-alert" role="alert">{photoError}</div>}
-                  <div className="inspection-photo-actions">
-                    <span>{photoFiles.length ? `${photoFiles.length} file${photoFiles.length === 1 ? '' : 's'} selected` : ''}</span>
-                    <button className="primary-button" type="submit" disabled={photoSaving || !photoFiles.length}><Camera size={15} />{photoSaving ? 'Uploading…' : 'Upload photos'}</button>
+          </div>
+        )}
+      </SlideOver>
+
+      {/* Record New Inspection Modal */}
+      <Modal
+        isOpen={formOpen}
+        onClose={() => setFormOpen(false)}
+        title="Log Field Inspection & Checklist"
+        description="Record technical audit items, overall condition score, and notes."
+        maxWidth="max-w-3xl"
+      >
+        <form onSubmit={submitInspection} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Select
+              label="Irrigation Scheme"
+              required
+              value={form.schemeId}
+              onChange={e => setForm(c => ({ ...c, schemeId: e.target.value }))}
+            >
+              <option value="">Select Scheme</option>
+              {schemes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </Select>
+
+            <Input
+              label="Inspection Date"
+              type="date"
+              required
+              value={form.inspectionDate}
+              onChange={e => setForm(c => ({ ...c, inspectionDate: e.target.value }))}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              General Field Observations & Notes
+            </label>
+            <textarea
+              rows={2}
+              value={form.notes}
+              onChange={e => setForm(c => ({ ...c, notes: e.target.value }))}
+              placeholder="Summary of operational status, weather conditions, or farmer feedback..."
+              className="w-full bg-white border border-slate-300 rounded-lg text-xs p-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+            />
+          </div>
+
+          {/* Checklist Items Builder */}
+          <div className="space-y-3 pt-2">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                Inspection Checklist Items ({form.items.length})
+              </label>
+              <Button variant="outline" size="xs" icon={Plus} onClick={addItem}>
+                Add Item
+              </Button>
+            </div>
+
+            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+              {form.items.map((item, index) => (
+                <div key={index} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <div className="flex-1">
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Primary Water Pump, Main Canal, Sluice Gate"
+                      value={item.itemName}
+                      onChange={e => updateItem(index, 'itemName', e.target.value)}
+                      className="w-full bg-white border border-slate-300 rounded-lg text-xs px-3 py-1.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                    />
                   </div>
-                </form>}
-              </>
-            )}
-          </section>
-        </div>
-      )}
+                  <div className="w-full sm:w-32">
+                    <select
+                      value={item.condition}
+                      onChange={e => updateItem(index, 'condition', e.target.value)}
+                      className="w-full bg-white border border-slate-300 rounded-lg text-xs px-3 py-1.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                    >
+                      {CONDITIONS.map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                  <div className="flex-1">
+                    <input
+                      type="text"
+                      placeholder="Notes on condition..."
+                      value={item.notes}
+                      onChange={e => updateItem(index, 'notes', e.target.value)}
+                      className="w-full bg-white border border-slate-300 rounded-lg text-xs px-3 py-1.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                    />
+                  </div>
+                  {form.items.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeItem(index)}
+                      className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-white"
+                      title="Remove item"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
+            <Button variant="secondary" onClick={() => setFormOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" type="submit" loading={saving}>
+              Save Inspection
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
-}
-
-function DetailItem({ label, value }) {
-  return <div className="equipment-detail-item"><span>{label}</span><strong>{value == null || value === '' ? '—' : value}</strong></div>;
 }
