@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowUpDown,
   CheckCircle2,
+  Download,
   Droplets,
   ExternalLink,
   Eye,
@@ -70,26 +71,39 @@ export default function SchemeRegisterPage() {
   const { user } = useAuth();
   const canEdit = ['Admin', 'Manager', 'Officer'].includes(user?.role);
   const [schemes, setSchemes] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, pageSize: PAGE_SIZE, totalItems: 0, totalPages: 0 });
   const [provinces, setProvinces] = useState([]);
   const [districts, setDistricts] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, pageSize: PAGE_SIZE, totalItems: 0, totalPages: 0 });
   const [search, setSearch] = useState('');
   const [provinceFilter, setProvinceFilter] = useState('');
   const [districtFilter, setDistrictFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [editingScheme, setEditingScheme] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
-  const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    api.get('/locations/provinces')
+      .then(response => { if (active) setProvinces(response.data.provinces); })
+      .catch(requestError => {
+        if (active) setError(requestError.response?.data?.error || 'Could not load provinces.');
+      });
+    return () => { active = false; };
+  }, []);
+
   const query = useMemo(() => {
-    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(PAGE_SIZE),
+    });
     if (search.trim()) params.set('search', search.trim());
     if (provinceFilter) params.set('provinceId', provinceFilter);
     if (districtFilter) params.set('districtId', districtFilter);
@@ -99,24 +113,15 @@ export default function SchemeRegisterPage() {
 
   useEffect(() => {
     let active = true;
-    api.get('/locations/provinces')
-      .then(response => { if (active) setProvinces(response.data.provinces); })
-      .catch(requestError => {
-        if (active) setError(requestError.response?.data?.error || 'Could not load province filters.');
-      });
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
     if (!provinceFilter) {
       setDistricts([]);
+      setDistrictFilter('');
       return () => { active = false; };
     }
     api.get(`/locations/provinces/${provinceFilter}/districts`)
       .then(response => { if (active) setDistricts(response.data.districts); })
       .catch(requestError => {
-        if (active) setError(requestError.response?.data?.error || 'Could not load district filters.');
+        if (active) setError(requestError.response?.data?.error || 'Could not load districts for this province.');
       });
     return () => { active = false; };
   }, [provinceFilter]);
@@ -253,23 +258,60 @@ export default function SchemeRegisterPage() {
     setPage(1);
   }
 
+  // Official Government CSV Export
+  function exportSchemesCSV() {
+    const headers = ['Scheme ID', 'Scheme Name', 'Province', 'District', 'Ward', 'Irrigated Area (ha)', 'Beneficiaries', 'Water Source', 'Status'];
+    const rows = schemes.map(s => [
+      `SCH-${String(s.id).padStart(4, '0')}`,
+      `"${(s.name || '').replace(/"/g, '""')}"`,
+      `"${(s.district?.province?.name || '').replace(/"/g, '""')}"`,
+      `"${(s.district?.name || '').replace(/"/g, '""')}"`,
+      `"${(s.ward || '').replace(/"/g, '""')}"`,
+      s.hectares || 0,
+      s.farmerCount || 0,
+      `"${(s.waterSource || '').replace(/"/g, '""')}"`,
+      s.status || '',
+    ]);
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `DRIP_National_Schemes_Register_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
+      {/* 1. Official Institutional Page Header */}
+      <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-              Irrigation Scheme Register
-            </h1>
-            <Badge tone="blue" size="sm">{formatNumber(pagination.totalItems)} Schemes</Badge>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider font-mono">
+              DEPARTMENT OF IRRIGATION DEVELOPMENT • CENTRAL RECORD
+            </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Search, filter, and inspect registered schemes, agricultural acreage, and operational readiness.
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+              National Irrigation Scheme Register
+            </h1>
+            <Badge tone="navy" size="sm" uppercase>{formatNumber(pagination.totalItems)} Schemes On Record</Badge>
+          </div>
+          <p className="text-xs text-slate-600 mt-1 max-w-2xl leading-relaxed">
+            Statutory registry of public, communal, and commercial irrigation schemes across Zimbabwean provinces. Records include spatial boundaries, water sources, and operational ratings.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={exportSchemesCSV}
+            icon={Download}
+          >
+            Export Register (CSV)
+          </Button>
           {canEdit && (
             <Button
               variant="primary"
@@ -277,89 +319,111 @@ export default function SchemeRegisterPage() {
               icon={Plus}
               onClick={openCreate}
             >
-              Add New Scheme
+              Register New Scheme
             </Button>
           )}
         </div>
       </div>
 
       {notice && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div className="p-4 rounded-md bg-[#ecfdf5] border border-[#a7f3d0] text-[#02502a] text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2 font-medium">
+            <CheckCircle2 className="w-4 h-4 text-[#02502a] shrink-0" strokeWidth={1.75} />
             <span>{notice}</span>
           </div>
-          <button type="button" onClick={() => setNotice('')} className="text-emerald-500 hover:text-emerald-700">
+          <button type="button" onClick={() => setNotice('')} className="text-[#02502a] hover:opacity-75 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {error && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
+        <div className="p-4 rounded-md bg-[#fef2f2] border border-[#fecaca] text-[#991b1b] text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2 font-medium">
+            <AlertTriangle className="w-4 h-4 text-[#dc2626] shrink-0" strokeWidth={1.75} />
             <span>{error}</span>
           </div>
-          <button type="button" onClick={() => setError('')} className="text-rose-500 hover:text-rose-700">
+          <button type="button" onClick={() => setError('')} className="text-[#991b1b] hover:opacity-75 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Main Table Card with Toolbar */}
+      {/* 2. Main Scheme Table with Institutional Filter Toolbar */}
       <Card>
-        {/* Search & Filter Toolbar */}
-        <div className="p-4 bg-slate-50/75 border-b border-slate-200/80 flex flex-col lg:flex-row items-stretch lg:items-center gap-3 justify-between">
-          <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        {/* Government Filter Toolbar */}
+        <div className="p-4 bg-slate-50 border-b border-slate-200 flex flex-col lg:flex-row items-stretch lg:items-center gap-3 justify-between">
+          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {/* Search Input */}
-            <div className="relative flex-1 min-w-[220px]">
-              <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-              <input
-                type="search"
-                value={search}
-                onChange={e => { setSearch(e.target.value); setPage(1); }}
-                placeholder="Search scheme name or ward..."
-                className="w-full pl-9 pr-4 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-colors placeholder:text-slate-400"
-              />
+            <div className="relative">
+              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1 font-mono">
+                Search Name or Ward
+              </label>
+              <div className="relative">
+                <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" strokeWidth={1.75} />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={e => { setSearch(e.target.value); setPage(1); }}
+                  placeholder="e.g. Nyanyadzi..."
+                  className="w-full pl-9 pr-3 py-1.5 bg-white border border-slate-300 rounded-md text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f]"
+                />
+              </div>
             </div>
 
             {/* Province Filter */}
-            <select
-              value={provinceFilter}
-              onChange={e => { setProvinceFilter(e.target.value); setDistrictFilter(''); setPage(1); }}
-              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
-            >
-              <option value="">All Provinces</option>
-              {provinces.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            <div>
+              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1 font-mono">
+                Filter Province
+              </label>
+              <select
+                value={provinceFilter}
+                onChange={e => { setProvinceFilter(e.target.value); setDistrictFilter(''); setPage(1); }}
+                className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f]"
+              >
+                <option value="">All Provinces (National)</option>
+                {provinces.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </div>
 
             {/* District Filter */}
-            <select
-              value={districtFilter}
-              disabled={!provinceFilter}
-              onChange={e => { setDistrictFilter(e.target.value); setPage(1); }}
-              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 disabled:bg-slate-100 disabled:text-slate-400"
-            >
-              <option value="">All Districts</option>
-              {districts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>
+            <div>
+              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1 font-mono">
+                Filter District
+              </label>
+              <select
+                value={districtFilter}
+                disabled={!provinceFilter}
+                onChange={e => { setDistrictFilter(e.target.value); setPage(1); }}
+                className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f] disabled:bg-slate-100 disabled:text-slate-400"
+              >
+                <option value="">All Districts</option>
+                {districts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </select>
+            </div>
 
             {/* Status Filter */}
-            <select
-              value={statusFilter}
-              onChange={e => { setStatusFilter(e.target.value); setPage(1); }}
-              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
-            >
-              <option value="">All Statuses</option>
-              {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
+            <div>
+              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1 font-mono">
+                Operational Status
+              </label>
+              <select
+                value={statusFilter}
+                onChange={e => { setStatusFilter(e.target.value); setPage(1); }}
+                className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f]"
+              >
+                <option value="">All Operational Statuses</option>
+                {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
           </div>
 
           {(search || provinceFilter || districtFilter || statusFilter) && (
-            <Button variant="ghost" size="xs" onClick={resetFilters} icon={X}>
-              Clear Filters
-            </Button>
+            <div className="flex items-end shrink-0 pt-2 lg:pt-5">
+              <Button variant="ghost" size="xs" onClick={resetFilters} icon={X}>
+                Reset Filters
+              </Button>
+            </div>
           )}
         </div>
 
@@ -367,22 +431,22 @@ export default function SchemeRegisterPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-slate-50/50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
-                <th className="px-6 py-3">Scheme Name</th>
-                <th className="px-6 py-3">District & Province</th>
-                <th className="px-6 py-3">Irrigated Area</th>
-                <th className="px-6 py-3">Farmers</th>
-                <th className="px-6 py-3">Water Source</th>
-                <th className="px-6 py-3">Status</th>
-                <th className="px-6 py-3 text-right">Actions</th>
+              <tr className="bg-slate-100/90 border-b-2 border-slate-300 text-slate-700 font-bold uppercase tracking-wider text-[11px]">
+                <th className="px-5 py-3">Scheme Code &amp; Name</th>
+                <th className="px-5 py-3">Jurisdiction</th>
+                <th className="px-5 py-3 text-right">Irrigated Area</th>
+                <th className="px-5 py-3 text-right">Beneficiaries</th>
+                <th className="px-5 py-3">Water Source</th>
+                <th className="px-5 py-3">Operational Status</th>
+                <th className="px-5 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200">
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="p-12 text-center text-slate-400">
-                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-brand-600" />
-                    <span>Loading scheme records...</span>
+                  <td colSpan="7" className="p-12 text-center text-slate-500">
+                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[#01275f]" />
+                    <span className="font-medium">Querying central database records...</span>
                   </td>
                 </tr>
               ) : schemes.length === 0 ? (
@@ -390,71 +454,83 @@ export default function SchemeRegisterPage() {
                   <td colSpan="7" className="p-8">
                     <EmptyState
                       icon={Droplets}
-                      title="No matching irrigation schemes found"
-                      description={search || provinceFilter ? "Try adjusting your search filters to find what you're looking for." : "Get started by registering the first scheme into the system."}
-                      actionLabel={canEdit && !search && !provinceFilter ? "Register First Scheme" : undefined}
+                      title="No matching irrigation schemes found in register"
+                      description={search || provinceFilter ? "Adjust your jurisdiction or status filters to locate records." : "Get started by registering the first scheme into the system."}
+                      actionLabel={canEdit && !search && !provinceFilter ? "Register Scheme" : undefined}
                       onAction={openCreate}
                     />
                   </td>
                 </tr>
               ) : (
                 schemes.map((scheme) => (
-                  <tr key={scheme.id} className="hover:bg-slate-50/70 transition-colors group">
-                    <td className="px-6 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
-                          <Droplets className="w-4 h-4" />
-                        </div>
+                  <tr key={scheme.id} className="hover:bg-slate-50 transition-colors group">
+                    {/* Code & Name */}
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-2.5">
+                        <span className="font-mono text-[10px] text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 font-bold shrink-0">
+                          SCH-{String(scheme.id).padStart(4, '0')}
+                        </span>
                         <div>
-                          <div className="font-bold text-slate-900 group-hover:text-brand-600 transition-colors">
+                          <div className="font-bold text-slate-900 group-hover:text-[#01275f] transition-colors">
                             {scheme.name}
                           </div>
-                          <div className="text-[11px] text-slate-400">
-                            {scheme.ward ? `Ward: ${scheme.ward}` : `Scheme #${scheme.id}`}
+                          <div className="text-[11px] text-slate-500">
+                            {scheme.ward ? `Ward: ${scheme.ward}` : 'Central Ward'}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-3.5">
-                      <div className="flex items-center gap-1.5 text-slate-700 font-medium">
-                        <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <span>{scheme.district?.name || 'District unavailable'}</span>
+
+                    {/* Jurisdiction */}
+                    <td className="px-5 py-3.5">
+                      <div className="text-slate-800 font-semibold">
+                        {scheme.district?.name || 'District unassigned'}
                       </div>
-                      <div className="text-[11px] text-slate-400 pl-5">
-                        {scheme.district?.province?.name || 'Province unavailable'}
+                      <div className="text-[11px] text-slate-500">
+                        {scheme.district?.province?.name || 'Province unassigned'}
                       </div>
                     </td>
-                    <td className="px-6 py-3.5 font-semibold text-slate-800">
+
+                    {/* Area (ha) - Right aligned tabular */}
+                    <td className="px-5 py-3.5 text-right font-mono font-semibold text-slate-900 tabular-nums">
                       {scheme.hectares == null ? '—' : `${formatNumber(scheme.hectares, 1)} ha`}
                     </td>
-                    <td className="px-6 py-3.5 font-semibold text-slate-800">
+
+                    {/* Farmers - Right aligned tabular */}
+                    <td className="px-5 py-3.5 text-right font-mono font-semibold text-slate-900 tabular-nums">
                       {formatNumber(scheme.farmerCount)}
                     </td>
-                    <td className="px-6 py-3.5 text-slate-600">
+
+                    {/* Water Source */}
+                    <td className="px-5 py-3.5 text-slate-700">
                       {scheme.waterSource || '—'}
                     </td>
-                    <td className="px-6 py-3.5">
-                      <Badge tone={scheme.status}>{scheme.status}</Badge>
+
+                    {/* Status Badge */}
+                    <td className="px-5 py-3.5">
+                      <Badge tone={scheme.status} size="sm">{scheme.status}</Badge>
                     </td>
-                    <td className="px-6 py-3.5 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <button
-                          type="button"
+
+                    {/* Actions */}
+                    <td className="px-5 py-3.5 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <Button
+                          variant="secondary"
+                          size="xs"
                           onClick={() => showDetails(scheme.id)}
-                          className="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors"
-                          title="Inspect Scheme"
+                          icon={Eye}
                         >
-                          <Eye className="w-4 h-4" />
-                        </button>
+                          Inspect
+                        </Button>
                         {canEdit && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="ghost"
+                            size="xs"
                             onClick={() => openEdit(scheme)}
-                            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-                            title="Edit Scheme"
+                            icon={Pencil}
                           >
-                            <Pencil className="w-4 h-4" />
-                          </button>
+                            Edit
+                          </Button>
                         )}
                       </div>
                     </td>
@@ -465,7 +541,7 @@ export default function SchemeRegisterPage() {
           </table>
         </div>
 
-        {/* Pagination */}
+        {/* Pagination Bar */}
         <Pagination
           page={page}
           totalPages={pagination.totalPages}
@@ -479,54 +555,56 @@ export default function SchemeRegisterPage() {
       <SlideOver
         isOpen={Boolean(detail)}
         onClose={() => setDetail(null)}
-        title={detail?.scheme?.name || 'Scheme Inspector'}
-        subtitle={`Registered in ${detail?.scheme?.district?.name || 'District'}, ${detail?.scheme?.district?.province?.name || 'Province'}`}
+        title={detail?.scheme?.name || 'Scheme Dossier'}
+        subtitle={`Jurisdiction: ${detail?.scheme?.district?.name || 'District'}, ${detail?.scheme?.district?.province?.name || 'Province'}`}
       >
         {detail?.scheme && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <span className="text-xs font-bold text-slate-400 uppercase">Operational Status</span>
-              <Badge tone={detail.scheme.status}>{detail.scheme.status}</Badge>
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider font-mono">
+                Official Operational Status
+              </span>
+              <Badge tone={detail.scheme.status} size="md">{detail.scheme.status}</Badge>
             </div>
 
             {/* Quick Metrics */}
             <div className="grid grid-cols-3 gap-3">
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
-                <div className="text-[10px] font-bold text-slate-400 uppercase">Hectares</div>
-                <div className="text-base font-extrabold text-slate-900 mt-0.5">
+              <div className="p-3 bg-slate-50 rounded-md border border-slate-200 text-center">
+                <div className="text-[10px] font-bold text-slate-500 uppercase font-mono">Area</div>
+                <div className="text-base font-bold text-slate-900 font-mono mt-0.5 tabular-nums">
                   {detail.scheme.hectares ? `${formatNumber(detail.scheme.hectares, 1)} ha` : '—'}
                 </div>
               </div>
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
-                <div className="text-[10px] font-bold text-slate-400 uppercase">Farmers</div>
-                <div className="text-base font-extrabold text-slate-900 mt-0.5">
+              <div className="p-3 bg-slate-50 rounded-md border border-slate-200 text-center">
+                <div className="text-[10px] font-bold text-slate-500 uppercase font-mono">Farmers</div>
+                <div className="text-base font-bold text-slate-900 font-mono mt-0.5 tabular-nums">
                   {formatNumber(detail.scheme.farmerCount)}
                 </div>
               </div>
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
-                <div className="text-[10px] font-bold text-slate-400 uppercase">Plots</div>
-                <div className="text-base font-extrabold text-slate-900 mt-0.5">
+              <div className="p-3 bg-slate-50 rounded-md border border-slate-200 text-center">
+                <div className="text-[10px] font-bold text-slate-500 uppercase font-mono">Plots</div>
+                <div className="text-base font-bold text-slate-900 font-mono mt-0.5 tabular-nums">
                   {formatNumber(detail.scheme.plotCount)}
                 </div>
               </div>
             </div>
 
             {/* Metadata Fields */}
-            <div className="space-y-3 text-xs">
+            <div className="space-y-2.5 text-xs">
               <div className="flex justify-between py-2 border-b border-slate-100">
-                <span className="text-slate-500">Ward:</span>
+                <span className="text-slate-500 font-medium">Ward:</span>
                 <span className="font-semibold text-slate-800">{detail.scheme.ward || '—'}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-slate-100">
-                <span className="text-slate-500">Water Source:</span>
+                <span className="text-slate-500 font-medium">Water Source:</span>
                 <span className="font-semibold text-slate-800">{detail.scheme.waterSource || '—'}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-slate-100">
-                <span className="text-slate-500">Year Established:</span>
-                <span className="font-semibold text-slate-800">{detail.scheme.yearEstablished || '—'}</span>
+                <span className="text-slate-500 font-medium">Year Commissioned:</span>
+                <span className="font-mono text-slate-800">{detail.scheme.yearEstablished || '—'}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-slate-100">
-                <span className="text-slate-500">GPS Coordinates:</span>
+                <span className="text-slate-500 font-medium">GPS Coordinates:</span>
                 <span className="font-mono text-slate-800">
                   {detail.scheme.gpsLat && detail.scheme.gpsLng
                     ? `${detail.scheme.gpsLat}, ${detail.scheme.gpsLng}`
@@ -536,20 +614,22 @@ export default function SchemeRegisterPage() {
             </div>
 
             {/* Related Modules Summary */}
-            <div className="p-4 bg-brand-50/50 rounded-xl border border-brand-100 space-y-2">
-              <div className="text-xs font-bold text-brand-900 uppercase tracking-wider">Related Asset Records</div>
+            <div className="p-4 bg-slate-50 rounded-md border border-slate-200 space-y-2">
+              <div className="text-xs font-bold text-slate-700 uppercase tracking-wider font-mono">
+                Associated Registry Records
+              </div>
               <div className="grid grid-cols-3 gap-2 pt-1">
-                <div className="p-2 bg-white rounded-lg border border-brand-100 text-center">
-                  <div className="text-lg font-bold text-brand-700">{detail.relatedRecords?.equipmentCount ?? 0}</div>
-                  <div className="text-[10px] text-slate-500">Equipment</div>
+                <div className="p-2 bg-white rounded border border-slate-200 text-center">
+                  <div className="text-lg font-bold font-mono text-[#01275f]">{detail.relatedRecords?.equipmentCount ?? 0}</div>
+                  <div className="text-[10px] text-slate-500 uppercase font-mono">Equipment</div>
                 </div>
-                <div className="p-2 bg-white rounded-lg border border-brand-100 text-center">
-                  <div className="text-lg font-bold text-emerald-700">{detail.relatedRecords?.inspectionCount ?? 0}</div>
-                  <div className="text-[10px] text-slate-500">Inspections</div>
+                <div className="p-2 bg-white rounded border border-slate-200 text-center">
+                  <div className="text-lg font-bold font-mono text-[#02502a]">{detail.relatedRecords?.inspectionCount ?? 0}</div>
+                  <div className="text-[10px] text-slate-500 uppercase font-mono">Inspections</div>
                 </div>
-                <div className="p-2 bg-white rounded-lg border border-brand-100 text-center">
-                  <div className="text-lg font-bold text-rose-700">{detail.relatedRecords?.faultCount ?? 0}</div>
-                  <div className="text-[10px] text-slate-500">Faults</div>
+                <div className="p-2 bg-white rounded border border-slate-200 text-center">
+                  <div className="text-lg font-bold font-mono text-[#991b1b]">{detail.relatedRecords?.faultCount ?? 0}</div>
+                  <div className="text-[10px] text-slate-500 uppercase font-mono">Faults</div>
                 </div>
               </div>
             </div>
@@ -579,8 +659,8 @@ export default function SchemeRegisterPage() {
       <Modal
         isOpen={formOpen}
         onClose={() => setFormOpen(false)}
-        title={editingScheme ? `Edit Scheme: ${editingScheme.name}` : 'Register New Irrigation Scheme'}
-        description="Fill in geographic location, agricultural scale, and operational status."
+        title={editingScheme ? `Update Scheme: ${editingScheme.name}` : 'Register New Irrigation Scheme'}
+        description="Formal entry into the Department of Irrigation Development national spatial database."
       >
         <form onSubmit={submitScheme} className="space-y-4">
           <Input
@@ -653,7 +733,7 @@ export default function SchemeRegisterPage() {
               placeholder="0"
             />
             <Input
-              label="Est. Year"
+              label="Commission Year"
               type="number"
               value={form.yearEstablished}
               onChange={e => updateForm('yearEstablished', e.target.value)}
@@ -688,12 +768,12 @@ export default function SchemeRegisterPage() {
             {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
           </Select>
 
-          <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
+          <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-200">
             <Button variant="secondary" onClick={() => setFormOpen(false)}>
               Cancel
             </Button>
             <Button variant="primary" type="submit" loading={saving}>
-              {editingScheme ? 'Save Changes' : 'Register Scheme'}
+              {editingScheme ? 'Update Record' : 'Register Scheme'}
             </Button>
           </div>
         </form>

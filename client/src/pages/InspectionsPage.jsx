@@ -51,18 +51,29 @@ export default function InspectionsPage() {
   const [toDate, setToDate] = useState('');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
-  const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState(null);
   const [photoFiles, setPhotoFiles] = useState([]);
   const [photoSaving, setPhotoSaving] = useState(false);
   const [photoError, setPhotoError] = useState('');
 
+  useEffect(() => {
+    let active = true;
+    api.get('/schemes?page=1&pageSize=100')
+      .then(res => { if (active) setSchemes(res.data.schemes || []); })
+      .catch(err => { if (active) console.warn('Could not load scheme list:', err); });
+    return () => { active = false; };
+  }, []);
+
   const query = useMemo(() => {
-    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(PAGE_SIZE),
+    });
     if (schemeFilter) params.set('schemeId', schemeFilter);
     if (conditionFilter) params.set('overallCondition', conditionFilter);
     if (fromDate) params.set('fromDate', fromDate);
@@ -72,51 +83,25 @@ export default function InspectionsPage() {
 
   useEffect(() => {
     let active = true;
-    api.get('/schemes?page=1&pageSize=100')
-      .then(response => { if (active) setSchemes(response.data.schemes); })
-      .catch(requestError => {
-        if (active) setError(requestError.response?.data?.error || 'Could not load irrigation schemes.');
-      });
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError('');
-    api.get(`/inspections?${query}`)
-      .then(response => {
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const response = await api.get(`/inspections?${query}`);
         if (!active) return;
         setInspections(response.data.inspections);
         setPagination(response.data.pagination);
-      })
-      .catch(requestError => {
-        if (active) setError(requestError.response?.data?.error || 'Could not load the inspection register.');
-      })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+      } catch (requestError) {
+        if (active) setError(requestError.response?.data?.error || 'Could not load inspection logs.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    }, 120);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [query]);
-
-  function updateItem(index, key, value) {
-    setForm(current => ({
-      ...current,
-      items: current.items.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item),
-    }));
-  }
-
-  function addItem() {
-    setForm(current => ({
-      ...current,
-      items: [...current.items, { ...EMPTY_ITEM }],
-    }));
-  }
-
-  function removeItem(index) {
-    setForm(current => ({
-      ...current,
-      items: current.items.filter((_, itemIndex) => itemIndex !== index),
-    }));
-  }
 
   function openCreate() {
     setForm({ ...EMPTY_FORM, items: [{ ...EMPTY_ITEM }] });
@@ -142,7 +127,7 @@ export default function InspectionsPage() {
       });
       setFormOpen(false);
       setForm({ ...EMPTY_FORM, items: [{ ...EMPTY_ITEM }] });
-      setNotice('Inspection recorded successfully.');
+      setNotice('Field inspection recorded successfully.');
       setPage(1);
       setDetail(response.data.inspection);
       const listParams = new URLSearchParams(query);
@@ -208,17 +193,22 @@ export default function InspectionsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
+      {/* 1. Official Institutional Page Header */}
+      <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-              Field Inspections & Audits
-            </h1>
-            <Badge tone="blue" size="sm">{pagination.totalItems} Records</Badge>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider font-mono">
+              DEPARTMENT OF IRRIGATION DEVELOPMENT • COMPLIANCE AUDITING
+            </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Standardized technical checklists, condition ratings, and photographic site evidence.
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+              Field Inspections &amp; Site Audits
+            </h1>
+            <Badge tone="navy" size="sm" uppercase>{pagination.totalItems} Audits On Record</Badge>
+          </div>
+          <p className="text-xs text-slate-600 mt-1 max-w-2xl leading-relaxed">
+            Standardized technical checklists, on-site mechanical inspections, photographic evidence, and official officer sign-offs.
           </p>
         </div>
 
@@ -237,38 +227,38 @@ export default function InspectionsPage() {
       </div>
 
       {notice && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div className="p-4 rounded-md bg-[#ecfdf5] border border-[#a7f3d0] text-[#02502a] text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2 font-medium">
+            <CheckCircle2 className="w-4 h-4 text-[#02502a] shrink-0" strokeWidth={1.75} />
             <span>{notice}</span>
           </div>
-          <button type="button" onClick={() => setNotice('')} className="text-emerald-500 hover:text-emerald-700">
+          <button type="button" onClick={() => setNotice('')} className="text-[#02502a] hover:opacity-75 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {error && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
+        <div className="p-4 rounded-md bg-[#fef2f2] border border-[#fecaca] text-[#991b1b] text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2 font-medium">
+            <AlertTriangle className="w-4 h-4 text-[#dc2626] shrink-0" strokeWidth={1.75} />
             <span>{error}</span>
           </div>
-          <button type="button" onClick={() => setError('')} className="text-rose-500 hover:text-rose-700">
+          <button type="button" onClick={() => setError('')} className="text-[#991b1b] hover:opacity-75 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Main Table Card with Toolbar */}
+      {/* 2. Main Table Card with Toolbar */}
       <Card>
-        <div className="p-4 bg-slate-50/75 border-b border-slate-200/80 flex flex-col lg:flex-row items-stretch lg:items-center gap-3 justify-between">
+        <div className="p-4 bg-slate-50 border-b border-slate-200 flex flex-col lg:flex-row items-stretch lg:items-center gap-3 justify-between">
           <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             {/* Scheme Filter */}
             <select
               value={schemeFilter}
               onChange={e => { setSchemeFilter(e.target.value); setPage(1); }}
-              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 max-w-xs"
+              className="px-3 py-1.5 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f] max-w-xs"
             >
               <option value="">All Schemes</option>
               {schemes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -278,9 +268,9 @@ export default function InspectionsPage() {
             <select
               value={conditionFilter}
               onChange={e => { setConditionFilter(e.target.value); setPage(1); }}
-              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+              className="px-3 py-1.5 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f]"
             >
-              <option value="">All Overall Conditions</option>
+              <option value="">All Assessed Conditions</option>
               {CONDITIONS.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
 
@@ -290,7 +280,7 @@ export default function InspectionsPage() {
                 type="date"
                 value={fromDate}
                 onChange={e => { setFromDate(e.target.value); setPage(1); }}
-                className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 font-mono"
                 title="From Date"
               />
               <span className="text-xs text-slate-400">to</span>
@@ -298,7 +288,7 @@ export default function InspectionsPage() {
                 type="date"
                 value={toDate}
                 onChange={e => { setToDate(e.target.value); setPage(1); }}
-                className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 font-mono"
                 title="To Date"
               />
             </div>
@@ -315,22 +305,22 @@ export default function InspectionsPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-slate-50/50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
-                <th className="px-6 py-3">Inspection Date</th>
-                <th className="px-6 py-3">Irrigation Scheme</th>
-                <th className="px-6 py-3">Inspector</th>
-                <th className="px-6 py-3">Overall Rating</th>
-                <th className="px-6 py-3">Checklist Items</th>
-                <th className="px-6 py-3">Photos</th>
-                <th className="px-6 py-3 text-right">Actions</th>
+              <tr className="bg-slate-100/90 border-b-2 border-slate-300 text-slate-700 font-bold uppercase tracking-wider text-[11px]">
+                <th className="px-5 py-3">Audit Date</th>
+                <th className="px-5 py-3">Irrigation Scheme</th>
+                <th className="px-5 py-3">Auditing Officer</th>
+                <th className="px-5 py-3">Condition Rating</th>
+                <th className="px-5 py-3">Items Audited</th>
+                <th className="px-5 py-3">Photos</th>
+                <th className="px-5 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200">
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="p-12 text-center text-slate-400">
-                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-brand-600" />
-                    <span>Loading inspection logs...</span>
+                  <td colSpan="7" className="p-12 text-center text-slate-500">
+                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[#01275f]" />
+                    <span className="font-medium">Querying inspection logs...</span>
                   </td>
                 </tr>
               ) : inspections.length === 0 ? (
@@ -347,51 +337,50 @@ export default function InspectionsPage() {
                 </tr>
               ) : (
                 inspections.map((insp) => (
-                  <tr key={insp.id} className="hover:bg-slate-50/70 transition-colors group">
-                    <td className="px-6 py-3.5">
-                      <div className="flex items-center gap-2 font-bold text-slate-900">
+                  <tr key={insp.id} className="hover:bg-slate-50 transition-colors group">
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-2 font-bold text-slate-900 font-mono">
                         <Calendar className="w-3.5 h-3.5 text-slate-400" />
                         <span>{insp.inspectionDate}</span>
                       </div>
-                      <div className="text-[10px] text-slate-400 pl-5.5">Log #{insp.id}</div>
+                      <div className="text-[10px] text-slate-500 font-mono pl-5.5">Log #{insp.id}</div>
                     </td>
-                    <td className="px-6 py-3.5 font-medium text-slate-700">
-                      <div className="flex items-center gap-1.5 font-semibold text-slate-800">
+                    <td className="px-5 py-3.5 font-medium text-slate-700">
+                      <div className="flex items-center gap-1.5 font-semibold text-slate-900">
                         <Droplets className="w-3.5 h-3.5 text-[#0d59a8] shrink-0" strokeWidth={1.75} />
                         <span>{insp.scheme?.name || 'Unknown Scheme'}</span>
                       </div>
-                      <div className="text-[10px] text-slate-400 pl-5">
-                        {insp.scheme?.district?.name || ''}
+                      <div className="text-[11px] text-slate-500 pl-5">
+                        {insp.scheme?.district?.name || 'District unassigned'}
                       </div>
                     </td>
-                    <td className="px-6 py-3.5 text-slate-700">
+                    <td className="px-5 py-3.5 text-slate-700">
                       <div className="flex items-center gap-1.5">
                         <User className="w-3.5 h-3.5 text-slate-400" />
                         <span>{insp.inspector?.fullName || insp.inspector?.username || 'Field Officer'}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-3.5">
-                      <Badge tone={insp.overallCondition}>{insp.overallCondition}</Badge>
+                    <td className="px-5 py-3.5">
+                      <Badge tone={insp.overallCondition} size="sm">{insp.overallCondition}</Badge>
                     </td>
-                    <td className="px-6 py-3.5 font-semibold text-slate-700">
+                    <td className="px-5 py-3.5 font-semibold text-slate-900 font-mono">
                       {insp.items?.length ?? 0} audited
                     </td>
-                    <td className="px-6 py-3.5">
-                      <span className="inline-flex items-center gap-1 text-slate-600">
+                    <td className="px-5 py-3.5">
+                      <span className="inline-flex items-center gap-1 text-slate-700 font-mono">
                         <Camera className="w-3.5 h-3.5 text-slate-400" />
                         <span>{insp.photos?.length ?? 0}</span>
                       </span>
                     </td>
-                    <td className="px-6 py-3.5 text-right">
-                      <button
-                        type="button"
+                    <td className="px-5 py-3.5 text-right">
+                      <Button
+                        variant="secondary"
+                        size="xs"
                         onClick={() => showDetails(insp.id)}
-                        className="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors inline-flex items-center gap-1 font-semibold"
-                        title="View Full Report"
+                        icon={Eye}
                       >
-                        <Eye className="w-4 h-4" />
-                        <span className="hidden sm:inline">Inspect</span>
-                      </button>
+                        Inspect Dossier
+                      </Button>
                     </td>
                   </tr>
                 ))
@@ -413,53 +402,59 @@ export default function InspectionsPage() {
       <SlideOver
         isOpen={Boolean(detail && !detail.loading)}
         onClose={() => setDetail(null)}
-        title={`Inspection Report: ${detail?.scheme?.name || 'Scheme'}`}
+        title={`Audit Report: ${detail?.scheme?.name || 'Scheme'}`}
         subtitle={`Conducted on ${detail?.inspectionDate} by ${detail?.inspector?.fullName || detail?.inspector?.username || 'Officer'}`}
         width="max-w-2xl"
       >
         {detail && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <span className="text-xs font-bold text-slate-400 uppercase">Overall Assessed Condition</span>
-              <Badge tone={detail.overallCondition}>{detail.overallCondition}</Badge>
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider font-mono">
+                Assessed Condition
+              </span>
+              <Badge tone={detail.overallCondition} size="md">{detail.overallCondition}</Badge>
             </div>
 
             {detail.notes && (
-              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-                <div className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Inspector Notes</div>
-                <p className="text-xs text-slate-600 leading-relaxed">{detail.notes}</p>
+              <div className="p-3.5 bg-slate-50 rounded-md border border-slate-200">
+                <div className="text-xs font-bold text-slate-700 uppercase tracking-wider font-mono mb-1">
+                  Official Officer Observations
+                </div>
+                <p className="text-xs text-slate-700 leading-relaxed">{detail.notes}</p>
               </div>
             )}
 
             {/* Checklist Items Table */}
             <div>
-              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-3 flex items-center gap-1.5">
-                <ClipboardCheck className="w-4 h-4 text-brand-600" />
+              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono mb-3 flex items-center gap-1.5">
+                <ClipboardCheck className="w-4 h-4 text-[#01275f]" />
                 <span>Technical Checklist Items ({detail.items?.length || 0})</span>
               </h3>
-              <div className="overflow-hidden border border-slate-200 rounded-xl">
+              <div className="overflow-hidden border border-slate-200 rounded-md">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
+                    <tr className="bg-slate-100/90 border-b border-slate-200 text-slate-700 font-bold uppercase tracking-wider text-[11px]">
                       <th className="px-4 py-2.5">Item Checked</th>
                       <th className="px-4 py-2.5">Condition</th>
                       <th className="px-4 py-2.5">Findings</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-200">
                     {detail.items && detail.items.length > 0 ? (
-                      detail.items.map((item, idx) => (
-                        <tr key={item.id || idx}>
-                          <td className="px-4 py-2.5 font-bold text-slate-800">{item.itemName}</td>
+                      detail.items.map((it, idx) => (
+                        <tr key={it.id || idx} className="hover:bg-slate-50">
+                          <td className="px-4 py-2.5 font-semibold text-slate-900">{it.itemName}</td>
                           <td className="px-4 py-2.5">
-                            <Badge tone={item.condition} size="sm">{item.condition}</Badge>
+                            <Badge tone={it.condition} size="sm">{it.condition}</Badge>
                           </td>
-                          <td className="px-4 py-2.5 text-slate-600">{item.notes || '—'}</td>
+                          <td className="px-4 py-2.5 text-slate-600">{it.notes || '—'}</td>
                         </tr>
                       ))
                     ) : (
                       <tr>
-                        <td colSpan="3" className="px-4 py-4 text-center text-slate-400">No checklist items recorded.</td>
+                        <td colSpan="3" className="p-4 text-center text-slate-500 text-xs">
+                          No checklist line items recorded.
+                        </td>
                       </tr>
                     )}
                   </tbody>
@@ -467,57 +462,63 @@ export default function InspectionsPage() {
               </div>
             </div>
 
-            {/* Site Photos Gallery & Upload */}
+            {/* Evidence Photos */}
             <div>
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                  <Camera className="w-4 h-4 text-brand-600" />
-                  <span>Site Photos ({detail.photos?.length || 0})</span>
-                </h3>
-              </div>
+              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono mb-3 flex items-center gap-1.5">
+                <Camera className="w-4 h-4 text-[#01275f]" />
+                <span>Photographic Site Evidence ({detail.photos?.length || 0})</span>
+              </h3>
 
-              {/* Photos Grid */}
               {detail.photos && detail.photos.length > 0 ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
-                  {detail.photos.map((photo, i) => (
-                    <div key={photo.id || i} className="group relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-video">
+                <div className="grid grid-cols-2 gap-3 mb-4">
+                  {detail.photos.map(photo => (
+                    <div key={photo.id} className="relative group rounded-md overflow-hidden border border-slate-200 bg-slate-100">
                       <img
-                        src={photo.url || photo.filePath}
-                        alt="Inspection Site Evidence"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                        src={`/api/inspections/photos/${photo.filename}`}
+                        alt={photo.caption || 'Inspection photo'}
+                        className="w-full h-36 object-cover"
+                        onError={e => {
+                          e.target.onerror = null;
+                          e.target.parentElement.innerHTML = '<div class="h-36 flex items-center justify-center text-xs text-slate-400">Photo unavailable</div>';
+                        }}
                       />
+                      {photo.caption && (
+                        <div className="absolute inset-x-0 bottom-0 bg-slate-950/80 p-1.5 text-[10px] text-white truncate">
+                          {photo.caption}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="py-6 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200 mb-4">
-                  No photographic site evidence uploaded yet.
+                <div className="p-6 text-center text-xs text-slate-500 bg-slate-50 rounded-md border border-dashed border-slate-200 mb-4">
+                  No photos attached to this inspection record.
                 </div>
               )}
 
-              {/* Upload Dropzone Form */}
-              <form onSubmit={uploadPhotos} className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-                <div className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Attach New Inspection Photos
+              {/* Upload Site Photos Form */}
+              <form onSubmit={uploadPhotos} className="p-4 bg-slate-50 rounded-md border border-slate-200 space-y-3">
+                <div className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono flex items-center gap-1.5">
+                  <Upload className="w-4 h-4 text-[#01275f]" />
+                  <span>Attach Additional Field Photos</span>
                 </div>
                 <input
                   type="file"
                   multiple
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   onChange={e => setPhotoFiles(Array.from(e.target.files || []))}
-                  className="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 cursor-pointer"
+                  className="block w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-700 hover:file:bg-slate-300 cursor-pointer"
                 />
-                {photoError && <p className="text-xs text-rose-600 font-medium">{photoError}</p>}
+                {photoError && <p className="text-xs text-[#991b1b]">{photoError}</p>}
                 <div className="flex justify-end">
                   <Button
                     variant="primary"
                     size="xs"
                     type="submit"
-                    icon={Upload}
                     loading={photoSaving}
                     disabled={photoFiles.length === 0}
                   >
-                    Upload {photoFiles.length > 0 ? `(${photoFiles.length}) Photos` : ''}
+                    Upload Photographic Evidence
                   </Button>
                 </div>
               </form>
@@ -526,111 +527,125 @@ export default function InspectionsPage() {
         )}
       </SlideOver>
 
-      {/* Record New Inspection Modal */}
+      {/* Add Inspection Modal */}
       <Modal
         isOpen={formOpen}
         onClose={() => setFormOpen(false)}
-        title="Log Field Inspection & Checklist"
-        description="Record technical audit items, overall condition score, and notes."
-        maxWidth="max-w-3xl"
+        title="Record Field Audit & Inspection"
+        description="Fill out the technical inspection log and evaluate individual equipment components."
       >
         <form onSubmit={submitInspection} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Select
-              label="Irrigation Scheme"
-              required
-              value={form.schemeId}
-              onChange={e => setForm(c => ({ ...c, schemeId: e.target.value }))}
-            >
-              <option value="">Select Scheme</option>
-              {schemes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </Select>
+          <Select
+            label="Irrigation Scheme"
+            required
+            value={form.schemeId}
+            onChange={e => setForm(f => ({ ...f, schemeId: e.target.value }))}
+          >
+            <option value="">Select Scheme</option>
+            {schemes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </Select>
 
-            <Input
-              label="Inspection Date"
-              type="date"
-              required
-              value={form.inspectionDate}
-              onChange={e => setForm(c => ({ ...c, inspectionDate: e.target.value }))}
+          <Input
+            label="Inspection Date"
+            type="date"
+            required
+            value={form.inspectionDate}
+            onChange={e => setForm(f => ({ ...f, inspectionDate: e.target.value }))}
+          />
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 font-mono">
+              Inspector Notes &amp; General Observations
+            </label>
+            <textarea
+              rows={3}
+              value={form.notes}
+              onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
+              placeholder="Summary of operational status, water level, farmer committee feedback..."
+              className="w-full bg-white border border-slate-300 rounded-md text-xs p-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              General Field Observations & Notes
-            </label>
-            <textarea
-              rows={2}
-              value={form.notes}
-              onChange={e => setForm(c => ({ ...c, notes: e.target.value }))}
-              placeholder="Summary of operational status, weather conditions, or farmer feedback..."
-              className="w-full bg-white border border-slate-300 rounded-lg text-xs p-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
-            />
-          </div>
-
-          {/* Checklist Items Builder */}
-          <div className="space-y-3 pt-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                Inspection Checklist Items ({form.items.length})
-              </label>
-              <Button variant="outline" size="xs" icon={Plus} onClick={addItem}>
-                Add Item
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-bold text-slate-700 uppercase tracking-wider font-mono">
+                Component Checklist Items
+              </span>
+              <Button
+                variant="secondary"
+                size="xs"
+                icon={Plus}
+                onClick={() => setForm(f => ({ ...f, items: [...f.items, { ...EMPTY_ITEM }] }))}
+              >
+                Add Checklist Item
               </Button>
             </div>
 
-            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-              {form.items.map((item, index) => (
-                <div key={index} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                  <div className="flex-1">
+            <div className="space-y-3">
+              {form.items.map((item, idx) => (
+                <div key={idx} className="p-3 bg-slate-50 rounded-md border border-slate-200 space-y-2">
+                  <div className="flex items-center gap-2">
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Primary Water Pump, Main Canal, Sluice Gate"
                       value={item.itemName}
-                      onChange={e => updateItem(index, 'itemName', e.target.value)}
-                      className="w-full bg-white border border-slate-300 rounded-lg text-xs px-3 py-1.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                      onChange={e => {
+                        const val = e.target.value;
+                        setForm(f => ({
+                          ...f,
+                          items: f.items.map((it, i) => i === idx ? { ...it, itemName: val } : it),
+                        }));
+                      }}
+                      placeholder="Component (e.g. Pump Intake Valve, Solar Inverter)"
+                      className="flex-1 bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-900"
                     />
-                  </div>
-                  <div className="w-full sm:w-32">
                     <select
                       value={item.condition}
-                      onChange={e => updateItem(index, 'condition', e.target.value)}
-                      className="w-full bg-white border border-slate-300 rounded-lg text-xs px-3 py-1.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                      onChange={e => {
+                        const val = e.target.value;
+                        setForm(f => ({
+                          ...f,
+                          items: f.items.map((it, i) => i === idx ? { ...it, condition: val } : it),
+                        }));
+                      }}
+                      className="bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-900"
                     >
                       {CONDITIONS.map(c => <option key={c} value={c}>{c}</option>)}
                     </select>
+                    {form.items.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setForm(f => ({ ...f, items: f.items.filter((_, i) => i !== idx) }))}
+                        className="text-slate-400 hover:text-[#991b1b] p-1"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
-                  <div className="flex-1">
-                    <input
-                      type="text"
-                      placeholder="Notes on condition..."
-                      value={item.notes}
-                      onChange={e => updateItem(index, 'notes', e.target.value)}
-                      className="w-full bg-white border border-slate-300 rounded-lg text-xs px-3 py-1.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                    />
-                  </div>
-                  {form.items.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeItem(index)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-white"
-                      title="Remove item"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
+                  <input
+                    type="text"
+                    value={item.notes}
+                    onChange={e => {
+                      const val = e.target.value;
+                      setForm(f => ({
+                        ...f,
+                        items: f.items.map((it, i) => i === idx ? { ...it, notes: val } : it),
+                      }));
+                    }}
+                    placeholder="Findings or notes on this component..."
+                    className="w-full bg-white border border-slate-300 rounded px-2.5 py-1 text-xs text-slate-900"
+                  />
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
+          <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-200">
             <Button variant="secondary" onClick={() => setFormOpen(false)}>
               Cancel
             </Button>
             <Button variant="primary" type="submit" loading={saving}>
-              Save Inspection
+              File Official Inspection
             </Button>
           </div>
         </form>
