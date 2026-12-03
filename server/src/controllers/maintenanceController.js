@@ -1,5 +1,5 @@
 import { Op } from 'sequelize';
-import { MaintenanceTask, MaintenanceLog, Equipment, Scheme, User, Notification } from '../models/index.js';
+import { MaintenanceTask, MaintenanceLog, Equipment, Scheme, User, Notification, sequelize } from '../models/index.js';
 import { logAction } from '../utils/audit.js';
 
 const FREQ_DAYS = { Once: 0, Weekly: 7, Monthly: 30, Quarterly: 90, Annually: 365 };
@@ -31,20 +31,24 @@ export async function createTask(req, res) {
 
 export async function completeTask(req, res) {
   const { notes } = req.body;
-  const task = await MaintenanceTask.findByPk(req.params.id);
-  if (!task) return res.status(404).json({ error: 'Task not found' });
-  if (task.status === 'Completed') return res.status(409).json({ error: 'Task already completed' });
-  if (req.user.role === 'Technician' && task.assigned_to !== req.user.id) return res.status(403).json({ error: 'Task is not assigned to you' });
-  await MaintenanceLog.create({ task_id: task.id, completed_date: new Date(), notes });
+  const result = await sequelize.transaction(async transaction => {
+  const task = await MaintenanceTask.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+  if (!task) return { status: 404, body: { error: 'Task not found' } };
+  if (task.status === 'Completed') return { status: 409, body: { error: 'Task already completed' } };
+  if (req.user.role === 'Technician' && task.assigned_to !== req.user.id) return { status: 403, body: { error: 'Task is not assigned to you' } };
+  if (req.body.expectedDueDate !== task.due_date) return { status: 409, body: { error: 'Task has changed; refresh and retry' } };
+  await MaintenanceLog.create({ task_id: task.id, completed_date: new Date(), notes }, { transaction });
   if (task.frequency !== 'Once') {
     const nextDue = new Date();
     nextDue.setDate(nextDue.getDate() + FREQ_DAYS[task.frequency]);
-    await task.update({ status: 'Pending', due_date: nextDue });
+    await task.update({ status: 'Pending', due_date: nextDue }, { transaction });
   } else {
-    await task.update({ status: 'Completed' });
+    await task.update({ status: 'Completed' }, { transaction });
   }
-  await logAction({ userId: req.user.id, entity: 'MaintenanceTask', entityId: task.id, action: 'complete', ip: req.ip });
-  res.json(task);
+  await logAction({ userId: req.user.id, entity: 'MaintenanceTask', entityId: task.id, action: 'complete', ip: req.ip, transaction });
+  return { status: 200, body: task };
+  });
+  return res.status(result.status).json(result.body);
 }
 
 // Daily job: mark overdue tasks and notify assignees
