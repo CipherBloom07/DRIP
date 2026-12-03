@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import api from '../api.js';
 import Button from '../components/ui/Button.jsx';
 import Input from '../components/ui/Input.jsx';
+import GovBanner from '../components/ui/GovBanner.jsx';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -26,7 +27,9 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#011a40] flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative">
+    <div className="min-h-screen bg-[#011a40] flex flex-col justify-between relative">
+      <GovBanner />
+
       <div
         className="absolute inset-0 opacity-10 pointer-events-none"
         style={{
@@ -35,8 +38,8 @@ export default function ForgotPasswordPage() {
         }}
       />
 
-      <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
-        <div className="text-center mb-7">
+      <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10 px-4 py-8 my-auto">
+        <div className="text-center mb-6">
           <div className="flex justify-center mb-3">
             <img
               src="/drip-logo-dark.png"
@@ -50,40 +53,40 @@ export default function ForgotPasswordPage() {
         </div>
 
         {error && (
-          <div className="mb-4 p-3.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs flex items-center gap-2">
+          <div className="mb-4 p-3.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" strokeWidth={1.75} />
             <span>{error}</span>
           </div>
         )}
 
-        <div className="bg-white py-8 px-6 shadow-xl rounded-xl sm:px-8 border border-slate-200">
-          <div className="mb-5 pb-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="bg-white py-8 px-6 shadow-xl rounded-lg sm:px-8 border border-slate-200">
+          <div className="mb-5 pb-4 border-b border-slate-200 flex items-center justify-between">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Reset Password</h2>
-              <p className="text-xs text-slate-500 mt-0.5">We will send a one-time verification link</p>
+              <h2 className="text-base font-bold text-slate-900 font-mono tracking-tight">CREDENTIAL RECOVERY</h2>
+              <p className="text-xs text-slate-500 mt-0.5">Automated secure password reset link</p>
             </div>
-            <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-600">
+            <div className="w-8 h-8 rounded bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600">
               <Mail className="w-4 h-4" strokeWidth={1.75} />
             </div>
           </div>
 
           {message ? (
             <div className="space-y-4">
-              <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
-                <div className="flex items-center gap-2 font-bold mb-1 text-emerald-900">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" strokeWidth={1.75} />
-                  <span>Check your inbox</span>
+              <div className="p-4 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
+                <div className="flex items-center gap-2 font-bold mb-1 text-[#02502a]">
+                  <CheckCircle2 className="w-4 h-4 text-[#02502a]" strokeWidth={1.75} />
+                  <span>Check official mailbox</span>
                 </div>
                 <p>{message}</p>
-                <p className="mt-2 text-[11px] text-emerald-700/80 border-t border-emerald-200/60 pt-2">
-                  If testing locally, reset links also output to the local API server terminal.
+                <p className="mt-2 text-[11px] text-emerald-700/80 border-t border-emerald-200/60 pt-2 font-mono">
+                  If testing locally, reset links also output to local API console.
                 </p>
               </div>
 
               <div className="pt-2">
                 <Link to="/login">
                   <Button variant="secondary" size="md" className="w-full" icon={ArrowLeft}>
-                    Return to Sign In
+                    Return to Portal Sign In
                   </Button>
                 </Link>
               </div>
@@ -91,7 +94,7 @@ export default function ForgotPasswordPage() {
           ) : (
             <form onSubmit={submit} className="space-y-4">
               <Input
-                label="Government Work Email"
+                label="Registered Work Email Address"
                 id="reset-email"
                 type="email"
                 autoComplete="email"
@@ -107,10 +110,10 @@ export default function ForgotPasswordPage() {
                   variant="primary"
                   type="submit"
                   size="md"
-                  className="w-full bg-[#01275f] hover:bg-[#07387c]"
+                  className="w-full"
                   loading={submitting}
                 >
-                  Send Reset Link
+                  Send Verification Link
                 </Button>
 
                 <Link to="/login" className="block text-center">
@@ -122,10 +125,10 @@ export default function ForgotPasswordPage() {
             </form>
           )}
         </div>
+      </div>
 
-        <p className="mt-6 text-center text-[11px] text-blue-200/60">
-          Department Reporting and Irrigation Performance
-        </p>
+      <div className="text-center py-4 text-[11px] text-blue-200/60 z-10">
+        Republic of Zimbabwe • Ministry of Lands, Agriculture, Fisheries, Water and Rural Development
       </div>
     </div>
   );

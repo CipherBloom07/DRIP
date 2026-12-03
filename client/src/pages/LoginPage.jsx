@@ -11,6 +11,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import Button from '../components/ui/Button.jsx';
 import Input from '../components/ui/Input.jsx';
+import GovBanner from '../components/ui/GovBanner.jsx';
 
 export default function LoginPage() {
   const { login, verify2fa } = useAuth();
@@ -48,7 +49,10 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#011a40] flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative">
+    <div className="min-h-screen bg-[#011a40] flex flex-col justify-between relative">
+      {/* Official State Banner */}
+      <GovBanner />
+
       {/* Subtle institutional pattern */}
       <div
         className="absolute inset-0 opacity-10 pointer-events-none"
@@ -58,9 +62,9 @@ export default function LoginPage() {
         }}
       />
 
-      <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
+      <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10 px-4 py-8 my-auto">
         {/* Authentic DRIP Department Brand Header */}
-        <div className="text-center mb-7">
+        <div className="text-center mb-6">
           <div className="flex justify-center mb-3">
             <img
               src="/drip-logo-dark.png"
@@ -74,26 +78,26 @@ export default function LoginPage() {
         </div>
 
         {notice && (
-          <div className="mb-4 p-3.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-xs flex items-center gap-2">
+          <div className="mb-4 p-3.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-xs flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={1.75} />
             <span>{notice}</span>
           </div>
         )}
 
         {error && (
-          <div className="mb-4 p-3.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs flex items-center gap-2">
+          <div className="mb-4 p-3.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" strokeWidth={1.75} />
             <span>{error}</span>
           </div>
         )}
 
-        <div className="bg-white py-8 px-6 shadow-xl rounded-xl sm:px-8 border border-slate-200">
-          <div className="mb-5 pb-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="bg-white py-8 px-6 shadow-xl rounded-lg sm:px-8 border border-slate-200">
+          <div className="mb-5 pb-4 border-b border-slate-200 flex items-center justify-between">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Sign In</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Government operations access</p>
+              <h2 className="text-base font-bold text-slate-900 font-mono tracking-tight">GOVERNMENT SIGN IN</h2>
+              <p className="text-xs text-slate-500 mt-0.5">Authorized Department Operations Portal</p>
             </div>
-            <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-600">
+            <div className="w-8 h-8 rounded bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600">
               <LockKeyhole className="w-4 h-4" strokeWidth={1.75} />
             </div>
           </div>
@@ -102,17 +106,17 @@ export default function LoginPage() {
             {challengeToken ? (
               <div className="space-y-4">
                 <div className="text-center">
-                  <div className="w-10 h-10 bg-blue-50 rounded-lg border border-blue-200 flex items-center justify-center mx-auto text-[#01275f] mb-2">
+                  <div className="w-10 h-10 bg-blue-50 rounded border border-blue-200 flex items-center justify-center mx-auto text-[#01275f] mb-2">
                     <ShieldCheck className="w-5 h-5" strokeWidth={1.75} />
                   </div>
-                  <h3 className="text-sm font-bold text-slate-900">Two-Factor Verification</h3>
+                  <h3 className="text-sm font-bold text-slate-900">Two-Factor Authentication</h3>
                   <p className="text-xs text-slate-500 mt-1">
-                    Enter the 6-digit verification code from your authenticator application.
+                    Enter the 6-digit security token from your authorized authenticator app.
                   </p>
                 </div>
 
                 <div>
-                  <label htmlFor="two-factor-code" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label htmlFor="two-factor-code" className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-mono">
                     Security Code
                   </label>
                   <input
@@ -126,7 +130,7 @@ export default function LoginPage() {
                     value={code}
                     onChange={event => setCode(event.target.value.replace(/\D/g, ''))}
                     placeholder="000000"
-                    className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-center tracking-[0.5em] font-mono text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f]"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded text-center tracking-[0.5em] font-mono text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f]"
                   />
                 </div>
 
@@ -135,10 +139,10 @@ export default function LoginPage() {
                     variant="primary"
                     type="submit"
                     size="md"
-                    className="w-full bg-[#01275f] hover:bg-[#07387c]"
+                    className="w-full"
                     loading={submitting}
                   >
-                    Verify &amp; Continue
+                    Verify Security Token
                   </Button>
                   <button
                     type="button"
@@ -152,7 +156,7 @@ export default function LoginPage() {
             ) : (
               <>
                 <Input
-                  label="Work Username or Email"
+                  label="Official Username or Email"
                   id="identifier"
                   name="identifier"
                   type="text"
@@ -184,12 +188,12 @@ export default function LoginPage() {
                       value={password}
                       onChange={event => setPassword(event.target.value)}
                       placeholder="Enter your password"
-                      className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 pr-10 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f]"
+                      className="w-full px-3.5 py-2 bg-white border border-slate-300 rounded text-xs text-slate-900 pr-10 focus:outline-none focus:ring-2 focus:ring-[#01275f]/20 focus:border-[#01275f]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(s => !s)}
-                      className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
+                      className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" strokeWidth={1.75} /> : <Eye className="w-4 h-4" strokeWidth={1.75} />}
@@ -202,10 +206,10 @@ export default function LoginPage() {
                     variant="primary"
                     type="submit"
                     size="md"
-                    className="w-full bg-[#01275f] hover:bg-[#07387c]"
+                    className="w-full"
                     loading={submitting}
                   >
-                    Sign In to Portal
+                    Authenticate &amp; Access Portal
                   </Button>
                 </div>
               </>
@@ -214,13 +218,13 @@ export default function LoginPage() {
 
           <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-center gap-2 text-slate-500 text-[11px]">
             <ShieldCheck className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.75} />
-            <span>Authorized Department Personnel · 256-bit TLS Encrypted</span>
+            <span>Authorized Personnel Only · 256-bit TLS Encrypted</span>
           </div>
         </div>
+      </div>
 
-        <p className="mt-6 text-center text-[11px] text-blue-200/60">
-          Department Reporting and Irrigation Performance
-        </p>
+      <div className="text-center py-4 text-[11px] text-blue-200/60 z-10">
+        Republic of Zimbabwe • Ministry of Lands, Agriculture, Fisheries, Water and Rural Development
       </div>
     </div>
   );
