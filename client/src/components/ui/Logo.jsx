@@ -9,7 +9,7 @@ export default function Logo({
   className = '',
   dark = false,
   variant = 'full', // 'full' | 'emblem'
-  height = 36,
+  height = 56,
   showTagline = false,
 }) {
   const [imgError, setImgError] = useState(false);
@@ -46,8 +46,8 @@ export default function Logo({
         src={logoSrc}
         alt="DRIP — Department Reporting and Irrigation Performance"
         onError={() => setImgError(true)}
-        className="object-contain shrink-0 w-auto"
-        style={{ height: `${height}px` }}
+        className="object-contain w-auto max-w-full min-w-0"
+        style={{ height: `${height}px`, maxWidth: '100%' }}
       />
       {showTagline && (
         <span
