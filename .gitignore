@@ -6,3 +6,8 @@ server/uploads/
 *.log
 .DS_Store
 client/dist/
+.drip-local/
+*.pfx
+*.key
+*.bak
+client/.env.local
