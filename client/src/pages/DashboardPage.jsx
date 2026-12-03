@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   Activity,
@@ -31,51 +31,40 @@ export default function DashboardPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
-  async function loadData() {
-    setError('');
-    setLoading(true);
+  const inFlight = useRef(false);
+  const active = useRef(false);
+  async function loadData(background = false) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    if (!background) setLoading(true);
     try {
-      const [statsRes, schemesRes] = await Promise.all([
-        api.get('/dashboard/stats').catch(err => {
-          console.warn('Dashboard stats fallback:', err);
-          return { data: null };
-        }),
-        api.get('/schemes?page=1&pageSize=100').catch(err => {
-          console.warn('Schemes list fallback:', err);
-          return { data: { schemes: [] } };
-        }),
+      const [statsRes, mapRes] = await Promise.all([
+        api.get('/dashboard/stats'),
+        api.get('/dashboard/map'),
       ]);
-
-      if (statsRes.data) {
+      if (active.current) {
         setStats(statsRes.data);
-      }
-      if (schemesRes.data?.schemes) {
-        setSchemes(schemesRes.data.schemes);
+        setSchemes(mapRes.data);
+        setError('');
       }
     } catch (requestError) {
-      setError(requestError.response?.data?.error || 'Live department statistics could not be loaded.');
+      if (active.current) setError(requestError.response?.data?.error || 'Live department statistics could not be loaded. Last successful data, if any, is shown below.');
     } finally {
-      setLoading(false);
+      inFlight.current = false;
+      if (active.current) setLoading(false);
     }
   }
 
   useEffect(() => {
+    active.current = true;
     loadData();
+    const refresh = () => { if (!document.hidden) loadData(true); };
+    const timer = setInterval(refresh, 60000);
+    window.addEventListener('focus', refresh);
+    return () => { active.current = false; clearInterval(timer); window.removeEventListener('focus', refresh); };
   }, []);
 
-  // Compute regional breakdown from loaded schemes
-  const provincePerformance = schemes.reduce((acc, s) => {
-    const prov = s.District?.Province?.name || s.provinceName || 'National';
-    if (!acc[prov]) {
-      acc[prov] = { total: 0, functional: 0, hectares: 0 };
-    }
-    acc[prov].total += 1;
-    acc[prov].hectares += Number(s.hectares || 0);
-    if (s.status === 'Functional') acc[prov].functional += 1;
-    return acc;
-  }, {});
-
-  const provincialEntries = Object.entries(provincePerformance).sort((a, b) => b[1].total - a[1].total);
+  const provincialEntries = Object.entries(stats?.provinceStats || {}).sort((a,b)=>b[1].total-a[1].total);
 
   // Government Audit / Official CSV Export
   function exportProvincialSummaryCSV() {
@@ -124,6 +113,7 @@ export default function DashboardPage() {
           <Button
             variant="secondary"
             size="sm"
+            disabled={!stats || !!error}
             onClick={exportProvincialSummaryCSV}
             icon={Download}
           >
@@ -132,7 +122,7 @@ export default function DashboardPage() {
           <Button
             variant="secondary"
             size="sm"
-            onClick={loadData}
+            onClick={() => loadData()}
             loading={loading}
             icon={RefreshCw}
           >
@@ -171,13 +161,13 @@ export default function DashboardPage() {
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-3xl font-extrabold text-slate-900 font-mono tracking-tight tabular-nums">
-                {stats?.totalSchemes ?? schemes.length}
+                {stats?.totalSchemes ?? '—'}
               </span>
               <span className="text-xs text-slate-500 font-medium">schemes</span>
             </div>
             <div className="mt-3 flex items-center justify-between text-[11px] text-slate-600 pt-2.5 border-t border-slate-100">
               <span className="flex items-center gap-1 text-[#02502a] font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Central DB Live
+                <CheckCircle2 className="w-3.5 h-3.5" /> {error ? 'Data stale' : stats ? 'Database snapshot' : 'Not loaded'}
               </span>
               <NavLink to="/schemes" className="text-[#01275f] hover:text-[#0d59a8] font-semibold flex items-center gap-0.5">
                 Full register <ArrowUpRight className="w-3 h-3" />
@@ -191,7 +181,7 @@ export default function DashboardPage() {
           <CardContent className="p-5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider font-mono">
-                National Functional Rate
+                Functional Scheme Rate
               </span>
               <div className="w-7 h-7 rounded bg-[#ecfdf5] text-[#02502a] flex items-center justify-center border border-[#a7f3d0]">
                 <Gauge className="w-4 h-4" strokeWidth={1.75} />
@@ -199,15 +189,12 @@ export default function DashboardPage() {
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-3xl font-extrabold text-slate-900 font-mono tracking-tight tabular-nums">
-                {stats ? `${stats.pctFunctional}%` : '—'}
+                {stats?.pctFunctional != null ? `${stats.pctFunctional}%` : '—'}
               </span>
-              <span className="text-xs text-slate-500 font-medium">operational capacity</span>
+              <span className="text-xs text-slate-500 font-medium">of registered schemes</span>
             </div>
             <div className="mt-3 flex items-center justify-between text-[11px] text-slate-600 pt-2.5 border-t border-slate-100">
-              <span className="text-slate-500">Target Standard: 85%</span>
-              <Badge tone={Number(stats?.pctFunctional) >= 75 ? 'functional' : 'partially functional'} size="sm">
-                {Number(stats?.pctFunctional) >= 75 ? 'Satisfactory' : 'Intervention Required'}
-              </Badge>
+              <span className="text-slate-500">{stats ? `${stats.functional} fully functional schemes` : 'Awaiting data'}</span>
             </div>
           </CardContent>
         </Card>
@@ -225,13 +212,13 @@ export default function DashboardPage() {
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-3xl font-extrabold text-slate-900 font-mono tracking-tight tabular-nums">
-                {stats?.totalOpenFaults ?? 0}
+                {stats?.totalOpenFaults ?? '—'}
               </span>
               <span className="text-xs text-slate-500 font-medium">pending dispatch</span>
             </div>
             <div className="mt-3 flex items-center justify-between text-[11px] text-slate-600 pt-2.5 border-t border-slate-100">
               <span className="text-slate-500">Triage Queue</span>
-              <span className="font-semibold text-[#92400e]">Field Service Pending</span>
+              <span className="font-semibold text-[#92400e]">{stats ? `${stats.awaitingClosure} awaiting closure` : 'Awaiting data'}</span>
             </div>
           </CardContent>
         </Card>
@@ -249,9 +236,9 @@ export default function DashboardPage() {
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-3xl font-extrabold text-slate-900 font-mono tracking-tight tabular-nums">
-                {stats?.overdueMaintenance ?? 0}
+                {stats?.overdueMaintenance ?? '—'}
               </span>
-              <span className="text-xs text-slate-500 font-medium">machinery units</span>
+              <span className="text-xs text-slate-500 font-medium">maintenance tasks</span>
             </div>
             <div className="mt-3 flex items-center justify-between text-[11px] text-slate-600 pt-2.5 border-t border-slate-100">
               <NavLink to="/equipment" className="text-[#991b1b] hover:text-[#7f1d1d] font-semibold flex items-center gap-0.5">
@@ -261,6 +248,20 @@ export default function DashboardPage() {
             </div>
           </CardContent>
         </Card>
+      </div>
+
+      <div className="text-xs text-slate-500" role="status">{stats?.asOf ? 'Last successful refresh: '+new Date(stats.asOf).toLocaleString() : 'No successful database refresh yet'}{error ? ' — stale or unavailable' : ''}</div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          ['Recorded scheme area',stats?.hectares==null?'—':stats.hectares.toLocaleString()+' ha','Area reported for '+(stats?.areaRecorded??'—')+' schemes','/schemes'],
+          ['Equipment in good condition',stats?.goodConditionRate==null?'—':stats.goodConditionRate+'%',(stats?.totalEquipment??'—')+' registered assets','/equipment'],
+          ['Inspection coverage',stats?.inspectionCoverage==null?'—':stats.inspectionCoverage+'%',(stats?.totalInspections??'—')+' recorded inspections (all time)','/inspections'],
+          ['Fault resolution',stats?.resolutionRate==null?'—':stats.resolutionRate+'%',(stats?.resolvedFaults??'—')+' resolved or closed','/faults'],
+          ['Recorded repair costs',stats?.recordedRepairCost==null?'—':stats.recordedRepairCost.toLocaleString(undefined,{minimumFractionDigits:2}),'Recorded fault costs (all time)','/faults'],
+          ['Average repair duration',stats?.avgRepairDays==null?'—':stats.avgRepairDays+' days',(stats?.repairSamples??'—')+' dated resolutions','/faults'],
+          ['Pending maintenance',stats?.maintenance?.pending??'—','Current pending schedules','/maintenance'],
+          ['Completed maintenance',stats?.maintenance?.completed??'—','Current completed tasks (not all historical cycles)','/maintenance'],
+        ].map(([label,value,detail,to])=><Card key={label}><CardContent className="p-5"><div className="text-xs font-bold text-slate-600 uppercase">{label}</div><div className="text-2xl font-bold text-slate-900 mt-2">{value}</div><div className="text-xs text-slate-500 mt-2">{detail}</div><NavLink to={to} className="text-xs text-[#01275f] font-semibold mt-3 inline-block">View records</NavLink></CardContent></Card>)}
       </div>
 
       {/* 3. GIS Geospatial Map & Provincial Performance Matrix */}
@@ -321,14 +322,14 @@ export default function DashboardPage() {
                     </div>
                     <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono">
                       <span>{data.total} registered schemes</span>
-                      <span>{Math.round(data.hectares)} ha total</span>
+                      <span>{data.areaRecorded ? Math.round(data.hectares) : '—'} ha recorded</span>
                     </div>
                   </div>
                 );
               })
             ) : (
               <div className="py-8 text-center text-xs text-slate-500">
-                No provincial records currently available in database.
+                {stats ? 'No provincial records currently available in database.' : 'Provincial statistics unavailable.'}
               </div>
             )}
           </CardContent>
@@ -356,7 +357,7 @@ export default function DashboardPage() {
                   <tr className="bg-slate-100/90 border-b-2 border-slate-300 text-slate-700 font-bold uppercase tracking-wider text-[11px]">
                     <th className="px-6 py-3">Incident Severity</th>
                     <th className="px-6 py-3">Logged Faults</th>
-                    <th className="px-6 py-3">Service Level Agreement (SLA)</th>
+                    <th className="px-6 py-3">Dispatch priority</th>
                     <th className="px-6 py-3 text-right">Administrative Action</th>
                   </tr>
                 </thead>
@@ -373,10 +374,10 @@ export default function DashboardPage() {
                         {priority === 'High' || priority === 'Critical' ? (
                           <span className="text-[#991b1b] font-semibold flex items-center gap-1.5">
                             <span className="w-2 h-2 rounded-full bg-[#dc2626]"></span>
-                            Immediate Technical Dispatch (24h)
+                            High-priority dispatch
                           </span>
                         ) : (
-                          <span className="text-slate-600">Standard Scheduled Maintenance</span>
+                          <span className="text-slate-600">Routine review</span>
                         )}
                       </td>
                       <td className="px-6 py-3.5 text-right">
@@ -391,7 +392,7 @@ export default function DashboardPage() {
             </div>
           ) : (
             <div className="p-8 text-center text-xs text-slate-500">
-              No open fault records are currently recorded.
+              {stats ? 'No open fault records are currently recorded.' : 'Fault statistics unavailable.'}
             </div>
           )}
         </CardContent>
