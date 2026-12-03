@@ -4,9 +4,10 @@
 
 @layer base {
   :root {
-    --brand-primary: #0284c7;
-    --brand-dark: #0f172a;
-    --gov-navy: #102a45;
+    --brand-navy: #01275f;
+    --brand-azure: #0982d8;
+    --brand-green: #02502a;
+    --gov-navy: #011a40;
   }
 
   body {
@@ -38,7 +39,7 @@
 
 .leaflet-popup-content-wrapper {
   border-radius: 0.75rem !important;
-  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15) !important;
+  box-shadow: 0 10px 25px -5px rgba(1, 39, 95, 0.15) !important;
   padding: 0 !important;
   overflow: hidden;
 }

@@ -3,25 +3,25 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import Badge from './Badge.jsx';
 
-// Custom Pin generator using Leaflet divIcon
+// Custom Pin generator using Leaflet divIcon with DRIP branding colors
 function createPinIcon(status) {
   const colorMap = {
-    'Functional': '#10b981', // emerald
-    'Partially functional': '#f59e0b', // amber
-    'Non-functional': '#f43f5e', // rose
+    'Functional': '#02502a', // Official DRIP Agricultural Green
+    'Partially functional': '#d97706', // Amber warning
+    'Non-functional': '#dc2626', // Rose error
   };
-  const color = colorMap[status] || '#0284c7';
+  const color = colorMap[status] || '#0d59a8';
 
   return L.divIcon({
     className: 'custom-leaflet-marker',
     html: `
       <div style="
         background-color: ${color};
-        width: 24px;
-        height: 24px;
+        width: 22px;
+        height: 22px;
         border-radius: 50%;
         border: 2px solid white;
-        box-shadow: 0 3px 8px rgba(0,0,0,0.3);
+        box-shadow: 0 2px 6px rgba(1, 39, 95, 0.35);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -29,9 +29,9 @@ function createPinIcon(status) {
         <div style="background-color: white; width: 6px; height: 6px; border-radius: 50%;"></div>
       </div>
     `,
-    iconSize: [24, 24],
-    iconAnchor: [12, 12],
-    popupAnchor: [0, -12],
+    iconSize: [22, 22],
+    iconAnchor: [11, 11],
+    popupAnchor: [0, -11],
   });
 }
 
@@ -47,7 +47,7 @@ function MapUpdater({ center, zoom }) {
 
 export default function LeafletMap({
   schemes = [],
-  center = [-19.0154, 29.1549], // Default center (Zimbabwe / Southern Africa irrigation schemes)
+  center = [-19.0154, 29.1549], // Zimbabwe coordinates
   zoom = 6,
   onSelectScheme,
   className = 'h-96',
@@ -100,7 +100,7 @@ export default function LeafletMap({
                   <button
                     type="button"
                     onClick={() => onSelectScheme(scheme)}
-                    className="w-full mt-2 py-1 px-2.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-md text-center transition-colors cursor-pointer"
+                    className="w-full mt-2 py-1 px-2.5 bg-[#01275f] hover:bg-[#07387c] text-white text-xs font-semibold rounded-md text-center transition-colors cursor-pointer"
                   >
                     View Scheme Details
                   </button>
@@ -116,7 +116,7 @@ export default function LeafletMap({
         <div className="font-bold text-slate-700 mb-1.5 uppercase tracking-wider text-[10px]">Scheme Status</div>
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-white shadow-xs"></span>
+            <span className="w-2.5 h-2.5 rounded-full bg-[#02502a] border border-white shadow-xs"></span>
             <span className="text-slate-600 font-medium">Functional</span>
           </div>
           <div className="flex items-center gap-1.5">
