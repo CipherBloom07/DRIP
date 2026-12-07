@@ -1,4 +1,5 @@
 import { Op } from 'sequelize';
+import { intersectScope,assertDistrict } from '../utils/geographicScope.js';
 import { validateMeasurements } from '../utils/schemeMeasurements.js';
 import {
   AuditLog, District, Equipment, Fault, Inspection, Province, Scheme, sequelize,
@@ -153,12 +154,12 @@ function validPageParameter(value, label, { defaultValue, maximum }) {
   return parsed;
 }
 
-function schemeIncludes(provinceId) {
+function schemeIncludes(provinceId,user) {
   return [{
     model: District,
     attributes: ['id', 'name', 'province_id'],
-    required: provinceId !== undefined,
-    ...(provinceId !== undefined ? { where: { province_id: provinceId } } : {}),
+    required: true,
+    where:intersectScope(user,provinceId!==undefined?{province_id:provinceId}:{}),
     include: [{ model: Province, attributes: ['id', 'name'] }],
   }];
 }
@@ -220,7 +221,7 @@ export async function listSchemes(req, res) {
 
   const result = await Scheme.findAndCountAll({
     where,
-    include: schemeIncludes(provinceId),
+    include: schemeIncludes(provinceId,req.user),
     order: [['name', 'ASC'], ['id', 'ASC']],
     limit: pageSize,
     offset: (page - 1) * pageSize,
@@ -242,7 +243,7 @@ export async function getScheme(req, res) {
   const id = positiveInteger(req.params.id, 'Scheme ID');
   const scheme = await Scheme.findByPk(id, {
     include: [
-      ...schemeIncludes(),
+      ...schemeIncludes(undefined,req.user),
       { model: Equipment, attributes: ['id', 'name', 'type', 'condition'] },
       { model: Fault, attributes: ['id', 'priority', 'status', 'reported_date'] },
     ],
@@ -266,6 +267,7 @@ export async function createScheme(req, res) {
   }
 
   const scheme = await sequelize.transaction(async transaction => {
+    await assertDistrict(req.user,changes.district_id,transaction);
     const created = await Scheme.create(changes, { transaction });
     await AuditLog.create({
       user_id: req.user.id,
@@ -276,7 +278,7 @@ export async function createScheme(req, res) {
       ip_address: req.ip,
     }, { transaction });
     return Scheme.findByPk(created.id, {
-      include: schemeIncludes(),
+      include: schemeIncludes(undefined,req.user),
       transaction,
     });
   });
@@ -292,10 +294,12 @@ export async function updateScheme(req, res) {
     const existing = await Scheme.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!existing) return null;
 
+    await assertDistrict(req.user,existing.district_id,transaction);
     const changes = validateSchemeInput(input, { current: existing.toJSON() });
     if (changes.district_id && !(await District.findByPk(changes.district_id, { transaction }))) {
       throw validationError('The selected district does not exist');
     }
+    if(changes.district_id)await assertDistrict(req.user,changes.district_id,transaction);
     const before = existing.toJSON();
     await existing.update(changes, { transaction });
     await AuditLog.create({
@@ -308,7 +312,7 @@ export async function updateScheme(req, res) {
       ip_address: req.ip,
     }, { transaction });
     return Scheme.findByPk(existing.id, {
-      include: schemeIncludes(),
+      include: schemeIncludes(undefined,req.user),
       transaction,
     });
   });
@@ -322,6 +326,7 @@ export async function deleteScheme(req, res) {
     const scheme = await Scheme.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!scheme) return null;
 
+    await assertDistrict(req.user,scheme.district_id,transaction);
     const [equipmentCount, inspectionCount, faultCount] = await Promise.all([
       Equipment.count({ where: { scheme_id: id }, transaction }),
       Inspection.count({ where: { scheme_id: id }, transaction }),
