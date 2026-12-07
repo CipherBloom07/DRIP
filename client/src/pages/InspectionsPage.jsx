@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import api from '../api.js';
+import InspectionFaultPanel from '../components/InspectionFaultPanel.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import Button from '../components/ui/Button.jsx';
 import Badge from '../components/ui/Badge.jsx';
@@ -357,7 +358,7 @@ export default function InspectionsPage() {
                     <td className="px-5 py-3.5 text-slate-700">
                       <div className="flex items-center gap-1.5">
                         <User className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{insp.inspector?.fullName || insp.inspector?.username || 'Field Officer'}</span>
+                        <span>{insp.officer?.fullName || 'Field Officer'}</span>
                       </div>
                     </td>
                     <td className="px-5 py-3.5">
@@ -403,7 +404,7 @@ export default function InspectionsPage() {
         isOpen={Boolean(detail && !detail.loading)}
         onClose={() => setDetail(null)}
         title={`Audit Report: ${detail?.scheme?.name || 'Scheme'}`}
-        subtitle={`Conducted on ${detail?.inspectionDate} by ${detail?.inspector?.fullName || detail?.inspector?.username || 'Officer'}`}
+        subtitle={`Conducted on ${detail?.inspectionDate} by ${detail?.officer?.fullName || 'Officer'}`}
         width="max-w-2xl"
       >
         {detail && (
@@ -462,6 +463,8 @@ export default function InspectionsPage() {
               </div>
             </div>
 
+            <InspectionFaultPanel key={detail.id} inspection={detail} canReport={['Admin','Manager','Officer'].includes(user?.role)||detail.officer?.id===user?.id} onRefresh={async()=>{const r=await api.get('/inspections/'+detail.id);setDetail(r.data.inspection);}} />
+
             {/* Evidence Photos */}
             <div>
               <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono mb-3 flex items-center gap-1.5">
@@ -474,12 +477,12 @@ export default function InspectionsPage() {
                   {detail.photos.map(photo => (
                     <div key={photo.id} className="relative group rounded-md overflow-hidden border border-slate-200 bg-slate-100">
                       <img
-                        src={`/api/inspections/photos/${photo.filename}`}
-                        alt={photo.caption || 'Inspection photo'}
+                        src={photo.url}
+                        alt={photo.originalName || 'Inspection photo'}
                         className="w-full h-36 object-cover"
                         onError={e => {
                           e.target.onerror = null;
-                          e.target.parentElement.innerHTML = '<div class="h-36 flex items-center justify-center text-xs text-slate-400">Photo unavailable</div>';
+                          e.currentTarget.style.visibility = 'hidden';
                         }}
                       />
                       {photo.caption && (
