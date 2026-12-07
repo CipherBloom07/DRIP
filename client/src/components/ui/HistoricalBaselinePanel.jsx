@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import api from '../../api.js';
+import HistoricalReconciliation from './HistoricalReconciliation.jsx';
 export default function HistoricalBaselinePanel(){
  const [province,setProvince]=useState(''),[year,setYear]=useState(''),[data,setData]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[retry,setRetry]=useState(0);
  useEffect(()=>{let active=true;setLoading(true);setError('');setData(null);api.get('/dashboard/historical',{params:{province:province||undefined,year:year||undefined}}).then(r=>{if(active)setData(r.data);}).catch(()=>{if(active)setError('Historical baseline unavailable.');}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[province,year,retry]);
@@ -14,5 +15,5 @@ export default function HistoricalBaselinePanel(){
  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{[['Survey submissions',count(data.submissions)],['Infrastructure observations',count(data.linkedRows)],['Valid measurement pairs',count(data.validPairs)],['Median observed functionality',data.medianObservedFunctionality==null?'—':data.medianObservedFunctionality+'%']].map(([label,value])=><div key={label} className="border border-slate-200 rounded-md p-3"><p className="text-xs text-slate-600">{label}</p><p className="text-xl font-bold text-[#01275f]">{value}</p></div>)}</div>
  <div className="grid md:grid-cols-2 gap-5">{[['Survey submissions by province',data.provinces],['Infrastructure observations by method',data.infrastructure]].map(([title,items])=><div key={title}><h3 className="font-semibold text-sm mb-3">{title}</h3>{Object.entries(items).sort((a,b)=>b[1]-a[1]).map(([name,n])=><div key={name} className="mb-2"><div className="flex justify-between text-xs"><span>{name}</span><span>{count(n)}</span></div><div className="h-2 bg-slate-100 rounded"><div className="h-2 rounded bg-[#0982d8]" style={{width:(n/Math.max(1,...Object.values(items))*100)+'%'}}/></div></div>)}</div>)}</div>
  <p className="text-xs text-slate-600">Measurement quality: {count(data.missingPairs)} missing pairs, {count(data.invalidPairs)} invalid pairs, {count(data.missingLocality)} submissions without locality. Median is an unweighted observation statistic; repeated measurements can influence it. It is not a national area functionality rate.</p>
- </>}</section>;
+ </>}<HistoricalReconciliation/></section>;
 }
