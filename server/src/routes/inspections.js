@@ -1,7 +1,7 @@
 import express from 'express';
 import {
   createInspection,
-  listInspectionOfficers,scheduleInspection,submitScheduledInspection,reviewInspection,
+  listInspectionOfficers,scheduleInspection,submitScheduledInspection,reviewInspection,changeInspectionSchedule,
   generateInspectionFaults,
   getInspection,
   listInspections,
@@ -18,6 +18,7 @@ router.use(authenticate);
 router.get('/', requirePermission('inspection:view'), asyncHandler(listInspections));
 router.get('/officers',requireRole('Admin','Manager','Officer'),asyncHandler(listInspectionOfficers));
 router.post('/schedule',requireRole('Admin','Manager','Officer'),asyncHandler(scheduleInspection));
+router.post('/:id/schedule',requireRole('Admin','Manager','Officer'),asyncHandler(changeInspectionSchedule));
 router.post('/:id/submit',requirePermission('inspection:create'),asyncHandler(submitScheduledInspection));
 router.post('/:id/review',requireRole('Admin','Manager','Officer'),asyncHandler(reviewInspection));
 router.get('/:id', requirePermission('inspection:view'), asyncHandler(getInspection));
