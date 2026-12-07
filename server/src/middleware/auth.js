@@ -1,5 +1,5 @@
 import { verifyAccessToken } from '../utils/jwt.js';
-import { RefreshToken, User, Role } from '../models/index.js';
+import { RefreshToken, User, Role, UserProvince } from '../models/index.js';
 
 export async function authenticate(req, res, next) {
   try {
@@ -39,7 +39,8 @@ export async function authenticate(req, res, next) {
     if (!user || !user.is_active || !user.Role) {
       return res.status(401).json({ error: 'Account inactive or not found' });
     }
-    req.user = { id: user.id, username: user.username, role: user.Role.name, fullName: user.full_name };
+    const memberships=await UserProvince.findAll({where:{user_id:user.id},attributes:['province_id']});
+    req.user = { id: user.id, username: user.username, role: user.Role.name, fullName: user.full_name, provinceId:user.province_id,districtId:user.district_id,provinceIds:memberships.map(m=>m.province_id) };
     return next();
   } catch (error) {
     return next(error);
