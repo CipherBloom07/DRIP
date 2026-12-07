@@ -4,6 +4,7 @@ import sequelize from '../config/db.js';
 const Fault = sequelize.define('Fault', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   scheme_id: { type: DataTypes.INTEGER, allowNull: false },
+  inspection_item_id: { type: DataTypes.INTEGER, unique: true },
   equipment_id: { type: DataTypes.INTEGER },
   reported_by: { type: DataTypes.INTEGER, allowNull: false },
   assigned_to: { type: DataTypes.INTEGER },
