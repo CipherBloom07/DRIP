@@ -11,6 +11,8 @@ const Inspection = sequelize.define('Inspection', {
     allowNull: false,
     defaultValue: 'Good',
   },
+  review_status:{type:DataTypes.STRING(20),allowNull:false,defaultValue:'Legacy'},
+  scheduled_date:{type:DataTypes.DATEONLY},reviewed_by:{type:DataTypes.INTEGER},reviewed_at:{type:DataTypes.DATE},review_note:{type:DataTypes.TEXT},revision:{type:DataTypes.INTEGER,allowNull:false,defaultValue:0},reminded_on:{type:DataTypes.DATEONLY},
   notes: { type: DataTypes.TEXT },
 }, { tableName: 'inspections' });
 
