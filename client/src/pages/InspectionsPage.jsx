@@ -56,6 +56,13 @@ export default function InspectionsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const [scheduled,setScheduled]=useState(null);
+  const [scheduleOpen,setScheduleOpen]=useState(false),[officers,setOfficers]=useState([]),[schedule,setSchedule]=useState({schemeId:'',officerId:'',scheduledDate:''}),[reviewNote,setReviewNote]=useState('');
+  const manager=['Admin','Manager','Officer'].includes(user?.role);
+  async function openSchedule(){setError('');try{const r=await api.get('/inspections/officers');setOfficers(r.data.officers);setScheduleOpen(true);}catch(e){setError(e.response?.data?.error||'Unable to load officers');}}
+  async function saveSchedule(e){e.preventDefault();setSaving(true);try{await api.post('/inspections/schedule',{...schedule,schemeId:Number(schedule.schemeId),officerId:Number(schedule.officerId)});setScheduleOpen(false);setNotice('Inspection scheduled');const r=await api.get('/inspections?'+query);setInspections(r.data.inspections);setPagination(r.data.pagination);}catch(e){setError(e.response?.data?.error||'Schedule failed');}finally{setSaving(false);}}
+  async function review(decision){setSaving(true);try{await api.post('/inspections/'+detail.id+'/review',{decision,note:reviewNote,expectedRevision:detail.revision});setReviewNote('');await showDetails(detail.id);const r=await api.get('/inspections?'+query);setInspections(r.data.inspections);setPagination(r.data.pagination);}catch(e){setError(e.response?.data?.error||'Review failed');}finally{setSaving(false);}}
+  function editScheduled(){setScheduled(detail);setForm({schemeId:String(detail.schemeId),inspectionDate:new Date().toISOString().slice(0,10),notes:detail.notes||'',items:detail.items?.length?detail.items.map(i=>({itemName:i.itemName,condition:i.condition,notes:i.notes||''})):[{...EMPTY_ITEM}]});setDetail(null);setFormOpen(true);}
   const [form, setForm] = useState(EMPTY_FORM);
   const [detail, setDetail] = useState(null);
   const [photoFiles, setPhotoFiles] = useState([]);
@@ -105,6 +112,7 @@ export default function InspectionsPage() {
   }, [query]);
 
   function openCreate() {
+    setScheduled(null);
     setForm({ ...EMPTY_FORM, items: [{ ...EMPTY_ITEM }] });
     setError('');
     setNotice('');
@@ -116,7 +124,8 @@ export default function InspectionsPage() {
     setSaving(true);
     setError('');
     try {
-      const response = await api.post('/inspections', {
+      const response = await api.post(scheduled?'/inspections/'+scheduled.id+'/submit':'/inspections', {
+        ...(scheduled?{expectedRevision:scheduled.revision}:{}),
         schemeId: Number(form.schemeId),
         inspectionDate: form.inspectionDate,
         notes: form.notes.trim() || null,
@@ -130,7 +139,8 @@ export default function InspectionsPage() {
       setForm({ ...EMPTY_FORM, items: [{ ...EMPTY_ITEM }] });
       setNotice('Field inspection recorded successfully.');
       setPage(1);
-      setDetail(response.data.inspection);
+      if(scheduled)await showDetails(scheduled.id);else setDetail(response.data.inspection);
+      setScheduled(null);
       const listParams = new URLSearchParams(query);
       listParams.set('page', '1');
       const listResponse = await api.get(`/inspections?${listParams.toString()}`);
@@ -214,6 +224,7 @@ export default function InspectionsPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {manager&&<Button variant="secondary" onClick={openSchedule}>Schedule inspection</Button>}
           {canCreate && (
             <Button
               variant="primary"
@@ -362,7 +373,7 @@ export default function InspectionsPage() {
                       </div>
                     </td>
                     <td className="px-5 py-3.5">
-                      <Badge tone={insp.overallCondition} size="sm">{insp.overallCondition}</Badge>
+                      <Badge tone={insp.overallCondition} size="sm">{insp.reviewStatus==='Scheduled'?'Not assessed':insp.overallCondition}</Badge><div className="text-xs">{insp.reviewStatus}</div>
                     </td>
                     <td className="px-5 py-3.5 font-semibold text-slate-900 font-mono">
                       {insp.items?.length ?? 0} audited
@@ -413,7 +424,7 @@ export default function InspectionsPage() {
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider font-mono">
                 Assessed Condition
               </span>
-              <Badge tone={detail.overallCondition} size="md">{detail.overallCondition}</Badge>
+              <Badge tone={detail.overallCondition} size="md">{detail.reviewStatus==='Scheduled'?'Not assessed':detail.overallCondition}</Badge>
             </div>
 
             {detail.notes && (
@@ -425,6 +436,7 @@ export default function InspectionsPage() {
               </div>
             )}
 
+            <section className="border rounded p-3 space-y-2"><strong>Workflow: {detail.reviewStatus}</strong>{detail.scheduledDate&&<p>Scheduled: {detail.scheduledDate}</p>}{detail.reviewNote&&<p>{detail.reviewNote}</p>}{['Scheduled','Returned'].includes(detail.reviewStatus)&&Number(detail.officer?.id)===Number(user?.id)&&<Button onClick={editScheduled}>Capture / revise findings</Button>}{manager&&detail.reviewStatus==='Submitted'&&Number(detail.officer?.id)!==Number(user?.id)&&<><textarea className="text-input" value={reviewNote} onChange={e=>setReviewNote(e.target.value)} placeholder="Technical review note"/><Button disabled={saving||reviewNote.trim().length<10} onClick={()=>review('Approved')}>Approve</Button><Button disabled={saving||reviewNote.trim().length<10} onClick={()=>review('Returned')}>Return</Button></>}</section>
             {/* Checklist Items Table */}
             <div>
               <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono mb-3 flex items-center gap-1.5">
@@ -463,7 +475,7 @@ export default function InspectionsPage() {
               </div>
             </div>
 
-            <InspectionFaultPanel key={detail.id} inspection={detail} canReport={['Admin','Manager','Officer'].includes(user?.role)||detail.officer?.id===user?.id} onRefresh={async()=>{const r=await api.get('/inspections/'+detail.id);setDetail(r.data.inspection);}} />
+            {['Approved','Legacy'].includes(detail.reviewStatus)&&<InspectionFaultPanel key={detail.id} inspection={detail} canReport={['Admin','Manager','Officer'].includes(user?.role)||detail.officer?.id===user?.id} onRefresh={async()=>{const r=await api.get('/inspections/'+detail.id);setDetail(r.data.inspection);}} />}
 
             {/* Evidence Photos */}
             <div>
@@ -530,6 +542,7 @@ export default function InspectionsPage() {
         )}
       </SlideOver>
 
+      <Modal isOpen={scheduleOpen} onClose={()=>setScheduleOpen(false)} title="Schedule field inspection"><form onSubmit={saveSchedule} className="space-y-3"><Select label="Scheme" required value={schedule.schemeId} onChange={e=>setSchedule(v=>({...v,schemeId:e.target.value}))}><option value="">Select scheme</option>{schemes.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</Select><Select label="Officer" required value={schedule.officerId} onChange={e=>setSchedule(v=>({...v,officerId:e.target.value}))}><option value="">Select officer</option>{officers.map(o=><option key={o.id} value={o.id}>{o.full_name}</option>)}</Select><Input label="Scheduled date" type="date" required value={schedule.scheduledDate} onChange={e=>setSchedule(v=>({...v,scheduledDate:e.target.value}))}/><Button type="submit" disabled={saving}>Schedule</Button></form></Modal>
       {/* Add Inspection Modal */}
       <Modal
         isOpen={formOpen}
