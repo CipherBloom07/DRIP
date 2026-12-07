@@ -1,4 +1,6 @@
 import { Op } from 'sequelize';
+import { intersectScope } from '../utils/geographicScope.js';
+import { geographicPolicy } from '../utils/geographicPolicy.js';
 import { Scheme, Fault, MaintenanceTask, District, Province, Equipment, Inspection, sequelize } from '../models/index.js';
 import { summarizeAreas } from '../utils/schemeMeasurements.js';
 import { summarizeDashboard } from '../utils/dashboardMetrics.js';
@@ -10,7 +12,7 @@ function parseId(value) {
 }
 function filters(req) {
   const provinceId=parseId(req.query.provinceId),districtId=parseId(req.query.districtId);
-  return {where:districtId?{district_id:districtId}:{},include:[{model:District,required:true,attributes:['id','name','province_id'],...(provinceId?{where:{province_id:provinceId}}:{}),include:[{model:Province,attributes:['id','name']}]}]};
+  return {where:districtId?{district_id:districtId}:{},include:[{model:District,required:true,attributes:['id','name','province_id'],where:intersectScope(req.user,provinceId?{province_id:provinceId}:{}),include:[{model:Province,attributes:['id','name']}]}]};
 }
 function localToday() {
   const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Harare',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
@@ -38,6 +40,8 @@ export async function getMapData(req,res){
 }
 
 export async function getHistoricalBaseline(req,res) {
+  const scope=geographicPolicy(req.user);
+  if(!scope.national)return res.status(403).json({error:'Historical baseline requires national access until geographical reconciliation is complete'});
   const { historicalSummary } = await import('../utils/historicalMetrics.js');
   const { QueryTypes } = await import('sequelize');
   const { province, year } = req.query;
