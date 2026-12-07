@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
+import api from '../api.js';
 import Logo from './ui/Logo.jsx';
 import Badge from './ui/Badge.jsx';
 import GovBanner from './ui/GovBanner.jsx';
@@ -37,7 +38,7 @@ const navigation = [
       { label: 'Executive Dashboard', icon: LayoutDashboard, to: '/dashboard', ready: true },
       { label: 'Scheme Register', icon: Droplets, to: '/schemes', ready: true },
       { label: 'Equipment Inventory', icon: Wrench, to: '/equipment', ready: true },
-      { label: 'Field Inspections', icon: ClipboardCheck, to: '/inspections', ready: true },
+      { label: 'Field Inspections', icon: ClipboardCheck, to: '/inspections', ready: true, roles:['Admin','Manager','Officer','FieldOfficer'] },
     ],
   },
   {
@@ -64,6 +65,8 @@ export default function AppShell() {
   const [loggingOut, setLoggingOut] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const [unread,setUnread]=useState(null),[health,setHealth]=useState(null);
+  useEffect(()=>{let active=true,running=false;async function refresh(){if(running)return;running=true;try{const [n,h]=await Promise.allSettled([api.get('/notifications'),api.get('/health')]);if(active){setUnread(n.status==='fulfilled'?n.value.data.unreadCount:null);setHealth(h.status==='fulfilled'&&h.value.data.database==='connected');}}finally{running=false;}}refresh();const timer=setInterval(refresh,30000);window.addEventListener('focus',refresh);return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',refresh);};},[user?.id,location.pathname]);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -194,8 +197,8 @@ export default function AppShell() {
           <div className="p-3.5 border-t border-[#082a5c] bg-[#001433]">
             <div className="flex items-center justify-between text-[10px] text-slate-400 px-1 mb-2.5">
               <span className="flex items-center gap-1.5 font-medium">
-                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span>Registry Database Live</span>
+                <span className="w-2 h-2 rounded-full bg-slate-400"></span>
+                <span>{health===null?'Checking database':health?'Database connected':'Database unavailable'}</span>
               </span>
               <span className="font-mono text-[9px] text-slate-400 bg-[#011a40] px-1 py-0.5 rounded border border-[#082a5c]">v1.2.0</span>
             </div>
@@ -249,10 +252,10 @@ export default function AppShell() {
 
             {/* Top Right Administrative Actions */}
             <div className="flex items-center gap-3">
-              <NavLink to="/notifications" aria-label="Notifications" title="Notifications" className="p-2 rounded-md text-slate-600 hover:bg-slate-100"><Bell className="w-5 h-5" strokeWidth={1.75} /></NavLink>
+              <NavLink to="/notifications" aria-label="Notifications" title="Notifications" className="relative p-2 rounded-md text-slate-600 hover:bg-slate-100"><Bell className="w-5 h-5" strokeWidth={1.75} />{unread>0&&<span className="absolute right-0 top-0 rounded-full bg-[#01275f] text-white text-[10px] px-1">{unread>99?'99+':unread}</span>}</NavLink>
               <div className="hidden md:flex items-center gap-2 px-2.5 py-1 bg-slate-100 text-slate-700 border border-slate-200 rounded text-xs font-medium">
-                <span className="w-2 h-2 rounded-full bg-[#02502a]"></span>
-                <span className="text-[11px]">System Status: Synchronized</span>
+                <span className="w-2 h-2 rounded-full bg-slate-400"></span>
+                <span className="text-[11px]">{health===null?'Checking connection':health?'API connected':'API unavailable'}</span>
               </div>
 
               {/* Profile & Session Controls */}
