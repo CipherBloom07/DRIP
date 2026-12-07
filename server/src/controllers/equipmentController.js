@@ -1,4 +1,5 @@
 import { Op } from 'sequelize';
+import { scopedWhere,assertEquipment,assertScheme } from '../utils/geographicScope.js';
 import {
   District, Equipment, EquipmentService, Province, Scheme, sequelize,
 } from '../models/index.js';
@@ -223,7 +224,7 @@ export async function listEquipment(req, res) {
   }
 
   const result = await Equipment.findAndCountAll({
-    where,
+    where:await scopedWhere(req.user,where),
     include: equipmentInclude(),
     order: [['name', 'ASC'], ['id', 'ASC']],
     limit: pageSize,
@@ -243,6 +244,7 @@ export async function listEquipment(req, res) {
 
 export async function getEquipment(req, res) {
   const id = parseId(req.params.id, 'Equipment ID');
+  await assertEquipment(req.user,id);
   const equipment = await Equipment.findByPk(id, { include: equipmentInclude() });
   if (!equipment) throw requestError('Equipment not found', 404);
   const services = await EquipmentService.findAll({
@@ -258,7 +260,7 @@ export async function getEquipment(req, res) {
 export async function createEquipment(req, res) {
   const changes = validateEquipment(readEquipmentInput(req.body), { creating: true });
   const equipment = await sequelize.transaction(async transaction => {
-    const scheme = await Scheme.findByPk(changes.scheme_id, { transaction });
+    const scheme = await assertScheme(req.user,changes.scheme_id,transaction);
     if (!scheme) throw requestError('The selected scheme does not exist');
     const created = await Equipment.create(changes, { transaction });
     await logAction({
@@ -286,7 +288,9 @@ export async function updateEquipment(req, res) {
   const equipment = await sequelize.transaction(async transaction => {
     const existing = await Equipment.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!existing) return null;
+    await assertScheme(req.user,existing.scheme_id,transaction);
     const changes = validateEquipment(input);
+    if(changes.scheme_id!==undefined&&Number(changes.scheme_id)!==Number(existing.scheme_id))throw requestError('Equipment transfer requires a separate reconciliation workflow',409);
     if (changes.scheme_id !== undefined && !(await Scheme.findByPk(changes.scheme_id, { transaction }))) {
       throw requestError('The selected scheme does not exist');
     }
@@ -326,6 +330,7 @@ function readServiceInput(body) {
 
 export async function listServices(req, res) {
   const id = parseId(req.params.id, 'Equipment ID');
+  await assertEquipment(req.user,id);
   if (!(await Equipment.findByPk(id, { attributes: ['id'] }))) {
     throw requestError('Equipment not found', 404);
   }
@@ -341,6 +346,7 @@ export async function addService(req, res) {
   const changes = readServiceInput(req.body);
   const service = await sequelize.transaction(async transaction => {
     if (!(await Equipment.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE }))) return null;
+    await assertEquipment(req.user,id,transaction);
     const created = await EquipmentService.create({
       ...changes,
       equipment_id: id,
