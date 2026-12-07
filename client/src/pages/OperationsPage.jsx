@@ -16,7 +16,7 @@ function Field({label,children}) {return <label className="field-control"><span>
 export default function OperationsPage({kind}) {
  const {user}=useAuth(), role=user?.role, manager=managers.includes(role);
  const c=configs[kind];
- const allowed=kind==='audit'?['Admin','Manager'].includes(role):kind==='maintenance'?manager||role==='Technician':kind==='reports'?manager:true;
+ const allowed=kind==='audit'?role==='Admin':kind==='maintenance'?manager||role==='Technician':kind==='reports'?manager:true;
  const [rows,setRows]=useState([]),[choices,setChoices]=useState([]),[techs,setTechs]=useState([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
  const [report,setReport]=useState('monthly-status'),[period,setPeriod]=useState(new Date().toISOString().slice(0,7)),[preview,setPreview]=useState(null);
  const [form,setForm]=useState({});
