@@ -1,14 +1,19 @@
 import { Op } from 'sequelize';
+import { validateMeasurements } from '../utils/schemeMeasurements.js';
 import {
   AuditLog, District, Equipment, Fault, Inspection, Province, Scheme, sequelize,
 } from '../models/index.js';
 
 const STATUSES = ['Functional', 'Partially functional', 'Non-functional'];
 const OPTIONAL_TEXT_FIELDS = {
+  irrigation_method:{label:'Irrigation method',maxLength:100},
+  power_source:{label:'Power source',maxLength:100},
+  measurement_source:{label:'Measurement source',maxLength:255},
   ward: { column: 'ward', label: 'Ward', maxLength: 50 },
   water_source: { column: 'water_source', label: 'Water source', maxLength: 100 },
 };
 const FIELD_ALIASES = {
+  equipped_ha:['equippedHa'], functional_ha:['functionalHa'], irrigation_method:['irrigationMethod'], power_source:['powerSource'], measurement_source:['measurementSource'], measured_on:['measuredOn'],
   name: ['name'],
   district_id: ['districtId', 'district_id'],
   ward: ['ward'],
@@ -106,6 +111,8 @@ function validateSchemeInput(input, { creating = false, current = {} } = {}) {
   }
 
   const numberFields = [
+    ['equipped_ha','Equipped hectares',{min:0,max:99999999.99}],
+    ['functional_ha','Functional hectares',{min:0,max:99999999.99}],
     ['gps_lat', 'Latitude', { min: -90, max: 90 }],
     ['gps_lng', 'Longitude', { min: -180, max: 180 }],
     ['hectares', 'Hectares', { min: 0, max: 99999999.99 }],
@@ -126,7 +133,10 @@ function validateSchemeInput(input, { creating = false, current = {} } = {}) {
     changes.status = 'Functional';
   }
 
+  if(Object.hasOwn(input,'measured_on')) changes.measured_on=input.measured_on||null;
+  if(changes.measured_on!==undefined && changes.measured_on!==null && (typeof changes.measured_on!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(changes.measured_on)||!Number.isFinite(Date.parse(changes.measured_on))||new Date(changes.measured_on).toISOString().slice(0,10)!==changes.measured_on||changes.measured_on>new Date().toISOString().slice(0,10)))throw validationError('Invalid measurement date');
   Object.assign(effective, changes);
+  validateMeasurements(effective);
   if ((effective.gps_lat == null) !== (effective.gps_lng == null)) {
     throw validationError('Latitude and longitude must be provided together');
   }
@@ -171,6 +181,7 @@ function publicScheme(scheme) {
     gpsLat: scheme.gps_lat,
     gpsLng: scheme.gps_lng,
     hectares: scheme.hectares,
+    equippedHa:scheme.equipped_ha,functionalHa:scheme.functional_ha,irrigationMethod:scheme.irrigation_method,powerSource:scheme.power_source,measurementSource:scheme.measurement_source,measuredOn:scheme.measured_on,
     farmerCount: scheme.farmer_count,
     plotCount: scheme.plot_count,
     waterSource: scheme.water_source,
