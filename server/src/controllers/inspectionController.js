@@ -40,7 +40,7 @@ function validDate(value, label, { required = false, noFuture = false } = {}) {
   if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
     throw requestError(`${label} must be a valid date in YYYY-MM-DD format`);
   }
-  if (noFuture && value > new Date().toISOString().slice(0, 10)) {
+  if (noFuture && value > harareToday()) {
     throw requestError(`${label} cannot be in the future`);
   }
   return value;
@@ -198,7 +198,11 @@ export async function listInspections(req, res) {
   const where = {};
   if (schemeId !== undefined) where.scheme_id = schemeId;
   if(req.user.role==='FieldOfficer')where.officer_id=req.user.id;
-  if (condition) where.overall_condition = condition;
+  const workflow=queryValue(req.query.reviewStatus,'Workflow status');
+  if(workflow&&!['Scheduled','Submitted','Returned','Approved','Legacy','Cancelled'].includes(workflow))throw requestError('Unknown workflow status');
+  if(workflow)where.review_status=workflow;
+  if (condition){where.overall_condition = condition; if(!workflow)where.review_status={[Op.notIn]:['Scheduled','Cancelled']};else if(['Scheduled','Cancelled'].includes(workflow))return res.json({inspections:[],pagination:{page,pageSize,totalItems:0,totalPages:0}});}
+
   if (fromDate || toDate) {
     where.inspection_date = {
       ...(fromDate ? { [Op.gte]: fromDate } : {}),
@@ -208,7 +212,7 @@ export async function listInspections(req, res) {
 
   const result = await Inspection.findAndCountAll({
     where:await scopedWhere(req.user,where),
-    include: inspectionIncludes(),
+    include: inspectionIncludes({includePhotos:true}),
     order: [['inspection_date', 'DESC'], ['id', 'DESC']],
     limit: pageSize,
     offset: (page - 1) * pageSize,
@@ -444,4 +448,35 @@ export async function runInspectionReminders(today=harareToday()){
   await i.update({reminded_on:today},{transaction});return 1;
  });
  return count;
+}
+
+export async function changeInspectionSchedule(req,res){
+ const id=positiveInteger(req.params.id,'Inspection ID');
+ const {action,expectedRevision,note,scheduledDate,officerId}=req.body||{};
+ if(!['reschedule','cancel'].includes(action)||typeof note!=='string'||note.trim().length<10||note.length>5000)throw requestError('Action and reason of 10–5000 characters required');
+ const result=await sequelize.transaction(async transaction=>{
+  const initial=await Inspection.findByPk(id,{transaction});
+  if(!initial)throw requestError('Inspection not found',404);
+  await assertScheme(req.user,initial.scheme_id,transaction);
+  await Scheme.findByPk(initial.scheme_id,{transaction,lock:transaction.LOCK.UPDATE});
+  const i=await Inspection.findByPk(id,{transaction,lock:transaction.LOCK.UPDATE});
+  if(!i||i.review_status!=='Scheduled'||i.revision!==expectedRevision)throw requestError('Schedule changed or no longer editable',409);
+  const before=i.toJSON();
+  if(action==='cancel'){
+   await i.update({review_status:'Cancelled',review_note:note.trim(),reviewed_by:req.user.id,reviewed_at:new Date(),revision:i.revision+1},{transaction});
+   await Notification.create({user_id:i.officer_id,type:'info',message:'Inspection #'+id+' cancelled'},{transaction});
+  }else{
+   const date=validDate(scheduledDate,'Scheduled date',{required:true}),assignee=positiveInteger(officerId??i.officer_id,'Officer');
+   if(date<harareToday())throw requestError('Schedule cannot be in the past');
+   await assertAssignee(assignee,i.scheme_id,['Admin','Manager','Officer','FieldOfficer'],transaction);
+   const duplicate=await Inspection.findOne({where:{id:{[Op.ne]:id},scheme_id:i.scheme_id,officer_id:assignee,scheduled_date:date,review_status:'Scheduled'},transaction});
+   if(duplicate)throw requestError('An inspection is already scheduled',409);
+   await i.update({officer_id:assignee,scheduled_date:date,inspection_date:date,reminded_on:null,revision:i.revision+1},{transaction});
+   await Notification.create({user_id:assignee,type:'info',message:'Inspection #'+id+' rescheduled to '+date},{transaction});
+   if(Number(before.officer_id)!==assignee)await Notification.create({user_id:before.officer_id,type:'info',message:'Inspection #'+id+' reassigned'},{transaction});
+  }
+  await logAction({userId:req.user.id,entity:'Inspection',entityId:id,action,before,after:{...i.toJSON(),reason:note.trim()},ip:req.ip,transaction});
+  return publicInspection(i);
+ });
+ res.json({inspection:result});
 }
