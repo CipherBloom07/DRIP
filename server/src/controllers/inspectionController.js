@@ -2,7 +2,7 @@ import { Op } from 'sequelize';
 import { unlink } from 'node:fs/promises';
 import path from 'node:path';
 import {
-  District, Inspection, InspectionItem, Photo, Province, Scheme, User, sequelize,
+  District, Inspection, InspectionItem, Photo, Province, Scheme, User, Fault, FaultStatusLog, Equipment, Role, Notification, sequelize,
 } from '../models/index.js';
 import { logAction } from '../utils/audit.js';
 import { processImage, UPLOAD_DIR, validateImageSignature } from '../middleware/upload.js';
@@ -224,7 +224,8 @@ export async function getInspection(req, res) {
   const id = positiveInteger(req.params.id, 'Inspection ID');
   const inspection = await Inspection.findByPk(id, { include: inspectionIncludes({ includePhotos: true }) });
   if (!inspection) throw requestError('Inspection not found', 404);
-  return res.json({ inspection: publicInspection(inspection) });
+  const faults=await Fault.findAll({where:{inspection_item_id:{[Op.in]:inspection.InspectionItems.map(i=>i.id)}},attributes:['id','inspection_item_id','status','priority','equipment_id']});
+  return res.json({ inspection: {...publicInspection(inspection),linkedFaults:faults} });
 }
 
 export async function createInspection(req, res) {
@@ -325,4 +326,42 @@ export async function uploadPhotos(req, res) {
     }
     throw error;
   }
+}
+
+export async function generateInspectionFaults(req,res){
+ const id=positiveInteger(req.params.id,'Inspection ID');
+ const selections=req.body?.items;
+ if(!Array.isArray(selections)||!selections.length||selections.length>50)throw requestError('Select one or more failed checklist items');
+ const requested=new Map();
+ for(const x of selections){
+  const itemId=positiveInteger(x?.itemId,'Checklist item');
+  if(requested.has(itemId))throw requestError('Duplicate checklist item');
+  if(!['Low','Medium','High','Critical'].includes(x.priority))throw requestError('Select fault priority');
+  requested.set(itemId,{priority:x.priority,equipmentId:x.equipmentId==null||x.equipmentId===''?null:positiveInteger(x.equipmentId,'Equipment')});
+ }
+ const result=await sequelize.transaction(async transaction=>{
+  const inspection=await Inspection.findByPk(id,{transaction,lock:transaction.LOCK.UPDATE});
+  if(!inspection)throw requestError('Inspection not found',404);
+  if(!['Admin','Manager','Officer'].includes(req.user.role)&&inspection.officer_id!==req.user.id)throw requestError('Only the inspecting officer or a manager can report these findings',403);
+  const items=await InspectionItem.findAll({where:{inspection_id:id,id:{[Op.in]:[...requested.keys()]}},transaction});
+  if(items.length!==requested.size||items.some(i=>i.condition!=='Poor'))throw requestError('Only Poor findings from this inspection may generate faults');
+  const created=[],existing=[];
+  for(const item of items){
+   const selection=requested.get(item.id);
+   const prior=await Fault.findOne({where:{inspection_item_id:item.id},transaction});
+   if(prior){existing.push(prior.id);continue;}
+   if(selection.equipmentId&&!await Equipment.findOne({where:{id:selection.equipmentId,scheme_id:inspection.scheme_id},transaction}))throw requestError('Selected equipment does not belong to the inspected scheme');
+   const description=['Inspection #'+id+': '+item.item_name+' (Poor)',item.notes].filter(Boolean).join(' — ');
+   const fault=await Fault.create({scheme_id:inspection.scheme_id,equipment_id:selection.equipmentId,inspection_item_id:item.id,reported_by:req.user.id,priority:selection.priority,description,reported_date:new Date(),status:'Reported'},{transaction});
+   await FaultStatusLog.create({fault_id:fault.id,user_id:req.user.id,to_status:'Reported',comment:'Generated from inspection finding'},{transaction});
+   await logAction({userId:req.user.id,entity:'Fault',entityId:fault.id,action:'create_from_inspection',after:{inspection_id:id,inspection_item_id:item.id},ip:req.ip,transaction});
+   if(['High','Critical'].includes(selection.priority)){
+    const managers=await User.findAll({where:{is_active:true},include:[{model:Role,where:{name:'Admin'}}],attributes:['id'],transaction});
+    for(const m of managers)await Notification.create({user_id:m.id,type:'critical_fault',message:'Inspection #'+id+' generated '+selection.priority+' fault #'+fault.id},{transaction});
+   }
+   created.push(fault.id);
+  }
+  return {created,existing};
+ });
+ res.status(result.created.length?201:200).json(result);
 }
