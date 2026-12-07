@@ -25,7 +25,7 @@ export async function getStats(req,res){
     const where={scheme_id:{[Op.in]:ids}};
     const equipment=await Equipment.findAll({where,attributes:['id','condition'],transaction});
     const faults=await Fault.findAll({where,attributes:['scheme_id','priority','status','reported_date','resolved_date','total_cost'],transaction});
-    const inspections=await Inspection.findAll({where,attributes:['scheme_id'],transaction});
+    const inspections=await Inspection.findAll({where:{...where,review_status:{[Op.in]:['Approved','Legacy']}},attributes:['scheme_id'],transaction});
     const tasks=await MaintenanceTask.findAll({where:{equipment_id:{[Op.in]:equipment.map(e=>e.id)}},attributes:['status','due_date','cancelled_at'],transaction});
     return {...summarizeDashboard({schemes,equipment,faults,inspections,tasks,today:localToday()}),...summarizeAreas(schemes)};
   });
