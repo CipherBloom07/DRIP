@@ -1,4 +1,5 @@
 import { Op } from 'sequelize';
+import { scopedWhere,assertScheme,assertAssignee } from '../utils/geographicScope.js';
 import { Fault, FaultStatusLog, FaultPart, Scheme, Equipment, EquipmentService, User, Role, Notification, Photo, sequelize } from '../models/index.js';
 import { unlink } from 'node:fs/promises';
 import path from 'node:path';
@@ -26,7 +27,7 @@ export async function listFaults(req, res) {
   if (assigned_to) where.assigned_to = assigned_to;
   if (from || to) where.reported_date = { [Op.between]: [from || '1970-01-01', to || '2999-12-31'] };
   const faults = await Fault.findAll({
-    where,
+    where:await scopedWhere(req.user,where),
     include: [Scheme, Equipment, { model: User, as: 'reporter', attributes: ['full_name'] }, { model: User, as: 'technician', attributes: ['full_name'] }, FaultPart],
     order: [['created_at', 'DESC']],
   });
@@ -38,12 +39,14 @@ export async function getFault(req, res) {
     include: [Scheme, Equipment, { model: User, as: 'reporter', attributes: ['id', 'full_name'] }, { model: User, as: 'technician', attributes: ['id', 'full_name'] }, FaultPart, FaultStatusLog, Photo],
   });
   if (!fault) return res.status(404).json({ error: 'Fault not found' });
+  await assertScheme(req.user,fault.scheme_id);
   res.json(fault);
 }
 
 export async function createFault(req, res) {
   const { scheme_id, equipment_id, priority, description } = req.body;
   if (!Number.isSafeInteger(Number(scheme_id)) || Number(scheme_id) < 1 || !['Low', 'Medium', 'High', 'Critical'].includes(priority) || typeof description !== 'string' || !description.trim() || description.length > 5000) return res.status(400).json({ error: 'Valid scheme, priority and description are required' });
+  await assertScheme(req.user,scheme_id);
   if (!await Scheme.findByPk(scheme_id)) return res.status(400).json({ error: 'Scheme not found' });
   if (equipment_id && !await Equipment.findOne({ where: { id: equipment_id, scheme_id } })) return res.status(400).json({ error: 'Equipment does not belong to this scheme' });
   const fault = await Fault.create({
@@ -64,10 +67,12 @@ export async function assignFault(req, res) {
   const result = await sequelize.transaction(async transaction => {
   const fault = await Fault.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
   if (!fault) return { status: 404, body: { error: 'Fault not found' } };
+  await assertScheme(req.user,fault.scheme_id,transaction);
   const from = fault.status;
   if (!['Reported', 'Assigned'].includes(from)) return { status: 409, body: { error: 'Fault cannot be assigned in its current status' } };
   const technician = await User.findOne({ where: { id: assigned_to || 0, is_active: true }, include: [{ model: Role, where: { name: 'Technician' } }] });
   if (!technician) return { status: 400, body: { error: 'Select an active technician' } };
+  await assertAssignee(assigned_to,fault.scheme_id,['Technician'],transaction);
   await fault.update({ assigned_to, status: 'Assigned' }, { transaction });
   await FaultStatusLog.create({ fault_id: fault.id, user_id: req.user.id, from_status: from, to_status: 'Assigned' }, { transaction });
   await notify(assigned_to, 'fault_assigned', `You have been assigned a fault: ${fault.description.slice(0, 60)}`, transaction);
@@ -82,6 +87,7 @@ export async function updateFaultStatus(req, res) {
   const result = await sequelize.transaction(async transaction => {
   const fault = await Fault.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
   if (!fault) return { status: 404, body: { error: 'Fault not found' } };
+  await assertScheme(req.user,fault.scheme_id,transaction);
   const from = fault.status;
   if (req.user.role === 'Technician' && fault.assigned_to !== req.user.id) return { status: 403, body: { error: 'Fault is not assigned to you' } };
   if (!VALID_TRANSITIONS[from]?.includes(status)) {
@@ -107,6 +113,7 @@ export async function addPart(req, res) {
   const result = await sequelize.transaction(async transaction => {
   const fault = await Fault.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
   if (!fault) return { status: 404, body: { error: 'Fault not found' } };
+  await assertScheme(req.user,fault.scheme_id,transaction);
   if (req.user.role === 'Technician' && fault.assigned_to !== req.user.id) return { status: 403, body: { error: 'Fault is not assigned to you' } };
   if (['Closed','Resolved'].includes(fault.status)) return { status: 409, body: { error: 'Closed faults cannot be modified' } };
   const part = await FaultPart.create({ part_name: part_name.trim(), quantity, unit_cost, fault_id: req.params.id }, { transaction });
@@ -128,6 +135,7 @@ export async function verifyRepair(req,res){
  const result=await sequelize.transaction(async transaction=>{
   const fault=await Fault.findByPk(req.params.id,{transaction,lock:transaction.LOCK.UPDATE});
   if(!fault)throw reviewError('Fault not found',404);
+  await assertScheme(req.user,fault.scheme_id,transaction);
   if(fault.status!=='Resolved')throw reviewError('Only resolved faults may be reviewed',409);
   const resolution=await FaultStatusLog.findOne({where:{fault_id:fault.id,to_status:'Resolved'},order:[['id','DESC']],transaction});
   if(!resolution)throw reviewError('Resolution record missing; contact administrator',409);
@@ -160,6 +168,7 @@ export async function uploadRepairEvidence(req,res){
   const photos=await sequelize.transaction(async transaction=>{
    const fault=await Fault.findByPk(req.params.id,{transaction,lock:transaction.LOCK.UPDATE});
    if(!fault)throw reviewError('Fault not found',404);
+  await assertScheme(req.user,fault.scheme_id,transaction);
    if(!reviewers.includes(req.user.role)&&Number(fault.assigned_to)!==Number(req.user.id))throw reviewError('Fault not assigned to you',403);
    if(!['Assigned','In progress','Resolved'].includes(fault.status))throw reviewError('Evidence cannot be added in this status',409);
    const rows=[];
@@ -173,6 +182,7 @@ export async function uploadRepairEvidence(req,res){
 export async function getRepairEvidence(req,res){
  const fault=await Fault.findByPk(req.params.id);
  if(!fault)throw reviewError('Fault not found',404);
+ await assertScheme(req.user,fault.scheme_id);
  if(!reviewers.includes(req.user.role)&&Number(fault.assigned_to)!==Number(req.user.id)&&Number(fault.reported_by)!==Number(req.user.id))throw reviewError('Evidence access denied',403);
  const photo=await Photo.findOne({where:{id:req.params.photoId,fault_id:fault.id}});
  if(!photo||!/^([a-f0-9]{32})\.jpg$/.test(photo.file_path))throw reviewError('Photo not found',404);
