@@ -412,10 +412,12 @@ export async function submitScheduledInspection(req,res){
   if(Number(i.officer_id)!==Number(req.user.id))throw requestError('Only assigned officer may submit',403);
   if(!['Scheduled','Returned'].includes(i.review_status)||i.revision!==expectedRevision)throw requestError('Inspection changed or is not editable',409);
   if(Number(i.scheme_id)!==input.schemeId)throw requestError('Cannot change scheduled scheme');
+  const previousItems=await InspectionItem.findAll({where:{inspection_id:id},transaction});
+  const before={inspection:i.toJSON(),items:previousItems.map(item=>item.toJSON())};
   await InspectionItem.destroy({where:{inspection_id:id},transaction});
   await InspectionItem.bulkCreate(input.items.map(item=>({...item,inspection_id:id})),{transaction});
   await i.update({inspection_date:input.inspectionDate,notes:input.notes,overall_condition:input.overallCondition,review_status:'Submitted',revision:i.revision+1},{transaction});
-  await logAction({userId:req.user.id,entity:'Inspection',entityId:id,action:'submit',after:input,ip:req.ip,transaction});
+  await logAction({userId:req.user.id,entity:'Inspection',entityId:id,action:'submit',before,after:input,ip:req.ip,transaction});
  });res.json({id});
 }
 export async function reviewInspection(req,res){
