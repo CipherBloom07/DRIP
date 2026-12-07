@@ -11,7 +11,8 @@
     "seed": "node seed.js",
     "test": "node --test",
     "test:isolated": "node scripts/test-isolated.js",
-    "test:unit": "node --test test/security.test.js test/database-config.test.js test/operational-permissions.test.js test/production-config.test.js test/dashboard-metrics.test.js test/historical-metrics.test.js test/maintenance-lifecycle.test.js test/geographic-policy.test.js test/escalation-policy.test.js test/report-periods.test.js"
+    "test:unit": "node --test test/security.test.js test/database-config.test.js test/operational-permissions.test.js test/production-config.test.js test/dashboard-metrics.test.js test/historical-metrics.test.js test/maintenance-lifecycle.test.js test/geographic-policy.test.js test/escalation-policy.test.js test/report-periods.test.js",
+    "check:integrity": "node scripts/check-integrity.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
