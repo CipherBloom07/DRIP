@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {geographicPolicy,permitsDistrict} from '../src/utils/geographicPolicy.js';
+const a={id:11,province_id:1},b={id:12,province_id:1},c={id:21,province_id:2};
+test('administrator has national access',()=>{for(const d of [a,b,c])assert.equal(permitsDistrict(geographicPolicy({role:'Admin'}),d),true);});
+test('unassigned users fail closed',()=>{for(const role of ['Manager','Officer','FieldOfficer','Technician'])assert.equal(permitsDistrict(geographicPolicy({role}),a),false);});
+test('province membership does not permit another province',()=>{const p=geographicPolicy({role:'Officer',provinceId:1});assert.equal(permitsDistrict(p,a),true);assert.equal(permitsDistrict(p,b),true);assert.equal(permitsDistrict(p,c),false);});
+test('district assignment overrides extra province memberships',()=>{const p=geographicPolicy({role:'Officer',provinceId:1,districtId:11,provinceIds:[2]});assert.equal(permitsDistrict(p,a),true);assert.equal(permitsDistrict(p,b),false);assert.equal(permitsDistrict(p,c),false);});
+test('multiple explicit provinces are permitted',()=>{const p=geographicPolicy({role:'Manager',provinceIds:[1,2]});assert.equal(permitsDistrict(p,a),true);assert.equal(permitsDistrict(p,c),true);assert.equal(permitsDistrict(p,{id:31,province_id:3}),false);});
+test('incomplete district and invalid location fail closed',()=>{assert.equal(permitsDistrict(geographicPolicy({role:'Officer',districtId:11}),a),false);assert.equal(permitsDistrict(geographicPolicy({role:'Officer',provinceId:1}),null),false);});
