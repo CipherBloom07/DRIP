@@ -1,4 +1,5 @@
 import {Op} from 'sequelize';
+import { scopedWhere,assertEquipment,assertAssignee } from '../utils/geographicScope.js';
 import {MaintenanceTask,MaintenanceLog,Equipment,EquipmentService,User,Role,Notification,sequelize} from '../models/index.js';
 import {logAction} from '../utils/audit.js';
 import {FREQUENCIES,validDateOnly,harareToday,nextMaintenanceDate} from '../utils/maintenanceDates.js';
@@ -16,6 +17,7 @@ async function assignedUser(value,transaction){
 async function lockTask(req,transaction){
  const task=await MaintenanceTask.findByPk(id(req.params.id),{transaction,lock:transaction.LOCK.UPDATE});
  if(!task)throw fail('Task not found',404);
+ await assertEquipment(req.user,task.equipment_id,transaction);
  if(task.cancelled_at||!active.includes(task.status))throw fail('Task is no longer active',409);
  if(!Number.isInteger(req.body?.expectedRevision)||req.body.expectedRevision!==task.revision)throw fail('Task changed; refresh and retry',409);
  if(req.user.role==='Technician'&&Number(task.assigned_to)!==Number(req.user.id))throw fail('Task not assigned to you',403);
@@ -33,15 +35,17 @@ export async function listTasks(req,res){
  if(assigned_to)where.assigned_to=id(assigned_to);
  if(req.user.role==='Technician')where.assigned_to=req.user.id;
  if(overdue==='true'){if(status&&status!=='Overdue')throw fail('Conflicting maintenance status filters');where.due_date={[Op.lt]:harareToday()};where.status={[Op.in]:active};where.cancelled_at=null;}
- const tasks=await MaintenanceTask.findAll({where,include:[Equipment,{model:User,as:'assignee',attributes:['full_name']},MaintenanceLog],order:[['due_date','ASC'],['id','ASC']]});
+ const assets=await Equipment.findAll({attributes:['id'],where:await scopedWhere(req.user)});
+ const tasks=await MaintenanceTask.findAll({where:{[Op.and]:[where,{equipment_id:{[Op.in]:assets.map(a=>a.id)}}]},include:[Equipment,{model:User,as:'assignee',attributes:['full_name']},MaintenanceLog],order:[['due_date','ASC'],['id','ASC']]});
  res.json(tasks.map(t=>({...t.toJSON(),status:t.cancelled_at?'Cancelled':active.includes(t.status)?statusFor(t.due_date):t.status})));
 }
 export async function createTask(req,res){
  const {equipment_id,assigned_to,title,frequency='Once',due_date}=req.body;
  if(typeof title!=='string'||!title.trim()||title.length>200||!FREQUENCIES.includes(frequency)||!validDateOnly(due_date))throw fail('Valid title, frequency and due date required');
  const task=await sequelize.transaction(async transaction=>{
-  if(!await Equipment.findByPk(id(equipment_id),{transaction}))throw fail('Equipment not found');
+  const asset=await assertEquipment(req.user,id(equipment_id),transaction);
   const assignee=await assignedUser(assigned_to,transaction);
+  if(assignee)await assertAssignee(assignee,asset.scheme_id,['Technician'],transaction);
   const task=await MaintenanceTask.create({equipment_id:id(equipment_id),assigned_to:assignee,title:title.trim(),frequency,due_date,status:'Pending'},{transaction});
   await notify(assignee,'info','Maintenance assigned: '+task.title,transaction);
   await logAction({userId:req.user.id,entity:'MaintenanceTask',entityId:task.id,action:'create',after:task.toJSON(),ip:req.ip,transaction});
@@ -70,6 +74,7 @@ export async function rescheduleTask(req,res){
  const task=await sequelize.transaction(async transaction=>{
   const t=await lockTask(req,transaction),before=t.toJSON();
   const assignee=Object.hasOwn(req.body,'assigned_to')?await assignedUser(req.body.assigned_to,transaction):t.assigned_to;
+  if(assignee){const asset=await assertEquipment(req.user,t.equipment_id,transaction);await assertAssignee(assignee,asset.scheme_id,['Technician'],transaction);}
   await t.update({due_date:req.body.due_date,assigned_to:assignee,status:'Pending',revision:t.revision+1},{transaction});
   await notify(assignee,'info','Maintenance rescheduled: '+t.title+' to '+t.due_date,transaction);
   if(before.assigned_to&&Number(before.assigned_to)!==Number(assignee))await notify(before.assigned_to,'info','Maintenance assignment changed: '+t.title,transaction);
