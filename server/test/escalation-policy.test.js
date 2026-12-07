@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {escalationLevel} from '../src/utils/escalationPolicy.js';
+const fault={priority:'Critical',status:'Reported',reported_date:'2026-12-01'};
+test('same-day critical fault is not escalated',()=>assert.equal(escalationLevel(fault,'2026-12-01'),0));
+test('first calendar day escalates to level one',()=>assert.equal(escalationLevel(fault,'2026-12-02'),1));
+test('third calendar day escalates to level two',()=>assert.equal(escalationLevel(fault,'2026-12-04'),2));
+test('closed and noncritical faults do not escalate',()=>{assert.equal(escalationLevel({...fault,status:'Closed'},'2026-12-08'),0);assert.equal(escalationLevel({...fault,priority:'High'},'2026-12-08'),0);});
+test('resolved but unverified critical fault still escalates',()=>assert.equal(escalationLevel({...fault,status:'Resolved'},'2026-12-04'),2));
+test('invalid and future dates are excluded',()=>{assert.equal(escalationLevel({...fault,reported_date:'invalid'},'2026-12-04'),0);assert.equal(escalationLevel(fault,'2026-11-30'),0);});
