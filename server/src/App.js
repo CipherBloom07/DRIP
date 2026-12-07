@@ -9,7 +9,7 @@ import { notFound, errorHandler } from './middleware/error.js';
 import { asyncHandler } from './middleware/asyncHandler.js';
 import { authenticate } from './middleware/auth.js';
 import { requirePermission } from './middleware/rbac.js';
-import { UPLOAD_DIR } from './middleware/upload.js';
+import { serveEvidence } from './controllers/evidenceController.js';
 import { sequelize } from './models/index.js';
 
 import authRoutes from './routes/auth.js';
@@ -65,7 +65,8 @@ app.use('/api/photos', photoRoutes);
 app.use('/api/technicians', technicianRoutes);
 
 // Serve uploaded photos
-app.use('/uploads', authenticate, requirePermission('inspection:view'), express.static(UPLOAD_DIR));
+app.get('/uploads/:filename', authenticate, asyncHandler(serveEvidence));
+app.use('/uploads', notFound);
 
 if (process.env.NODE_ENV === 'production') {
   const dist = fileURLToPath(new URL('../../client/dist/', import.meta.url));
