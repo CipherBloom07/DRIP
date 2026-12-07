@@ -47,6 +47,8 @@ export default function InspectionsPage() {
   const [schemes, setSchemes] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, pageSize: PAGE_SIZE, totalItems: 0, totalPages: 0 });
   const [schemeFilter, setSchemeFilter] = useState('');
+  const [workflowFilter,setWorkflowFilter]=useState('');
+  const [scheduleChange,setScheduleChange]=useState(null);
   const [conditionFilter, setConditionFilter] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -59,6 +61,16 @@ export default function InspectionsPage() {
   const [scheduled,setScheduled]=useState(null);
   const [scheduleOpen,setScheduleOpen]=useState(false),[officers,setOfficers]=useState([]),[schedule,setSchedule]=useState({schemeId:'',officerId:'',scheduledDate:''}),[reviewNote,setReviewNote]=useState('');
   const manager=['Admin','Manager','Officer'].includes(user?.role);
+  async function openScheduleChange(action){
+    setError('');
+    try{const r=action==='reschedule'?await api.get('/inspections/officers'):null;if(r)setOfficers(r.data.officers);
+    setScheduleChange({action,id:detail.id,expectedRevision:detail.revision,scheduledDate:detail.scheduledDate,officerId:String(detail.officer?.id||''),note:''});
+    }catch(e){setError(e.response?.data?.error||'Unable to load officers');}
+  }
+  async function saveScheduleChange(e){
+    e.preventDefault();setSaving(true);setError('');
+    try{await api.post('/inspections/'+scheduleChange.id+'/schedule',{...scheduleChange,officerId:Number(scheduleChange.officerId)});const id=scheduleChange.id;setScheduleChange(null);await showDetails(id);const r=await api.get('/inspections?'+query);setInspections(r.data.inspections);setPagination(r.data.pagination);setNotice('Inspection schedule updated');}catch(e){setError(e.response?.data?.error||'Schedule change failed');}finally{setSaving(false);}
+  }
   async function openSchedule(){setError('');try{const r=await api.get('/inspections/officers');setOfficers(r.data.officers);setScheduleOpen(true);}catch(e){setError(e.response?.data?.error||'Unable to load officers');}}
   async function saveSchedule(e){e.preventDefault();setSaving(true);try{await api.post('/inspections/schedule',{...schedule,schemeId:Number(schedule.schemeId),officerId:Number(schedule.officerId)});setScheduleOpen(false);setNotice('Inspection scheduled');const r=await api.get('/inspections?'+query);setInspections(r.data.inspections);setPagination(r.data.pagination);}catch(e){setError(e.response?.data?.error||'Schedule failed');}finally{setSaving(false);}}
   async function review(decision){setSaving(true);try{await api.post('/inspections/'+detail.id+'/review',{decision,note:reviewNote,expectedRevision:detail.revision});setReviewNote('');await showDetails(detail.id);const r=await api.get('/inspections?'+query);setInspections(r.data.inspections);setPagination(r.data.pagination);}catch(e){setError(e.response?.data?.error||'Review failed');}finally{setSaving(false);}}
@@ -81,11 +93,12 @@ export default function InspectionsPage() {
       pageSize: String(PAGE_SIZE),
     });
     if (schemeFilter) params.set('schemeId', schemeFilter);
+    if(workflowFilter)params.set('reviewStatus',workflowFilter);
     if (conditionFilter) params.set('overallCondition', conditionFilter);
     if (fromDate) params.set('fromDate', fromDate);
     if (toDate) params.set('toDate', toDate);
     return params.toString();
-  }, [page, schemeFilter, conditionFilter, fromDate, toDate]);
+  }, [page, schemeFilter, conditionFilter, fromDate, toDate,workflowFilter]);
 
   useEffect(() => {
     let active = true;
@@ -194,12 +207,13 @@ export default function InspectionsPage() {
   function clearFilters() {
     setSchemeFilter('');
     setConditionFilter('');
+    setWorkflowFilter('');
     setFromDate('');
     setToDate('');
     setPage(1);
   }
 
-  const hasFilters = schemeFilter || conditionFilter || fromDate || toDate;
+  const hasFilters = workflowFilter || schemeFilter || conditionFilter || fromDate || toDate;
 
   return (
     <div className="space-y-6">
@@ -275,6 +289,7 @@ export default function InspectionsPage() {
               {schemes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
 
+            <select aria-label="Workflow status" className="text-input" value={workflowFilter} onChange={e=>{setWorkflowFilter(e.target.value);setPage(1);}}><option value="">All workflow statuses</option>{['Scheduled','Submitted','Returned','Approved','Legacy','Cancelled'].map(v=><option key={v}>{v}</option>)}</select>
             {/* Condition Filter */}
             <select
               value={conditionFilter}
@@ -372,7 +387,7 @@ export default function InspectionsPage() {
                       </div>
                     </td>
                     <td className="px-5 py-3.5">
-                      <Badge tone={insp.overallCondition} size="sm">{insp.reviewStatus==='Scheduled'?'Not assessed':insp.overallCondition}</Badge><div className="text-xs">{insp.reviewStatus}</div>
+                      <Badge tone={insp.overallCondition} size="sm">{insp.reviewStatus==='Scheduled'||insp.reviewStatus==='Cancelled'?'Not assessed':insp.overallCondition}</Badge><div className="text-xs">{insp.reviewStatus}</div>
                     </td>
                     <td className="px-5 py-3.5 font-semibold text-slate-900 font-mono">
                       {insp.items?.length ?? 0} audited
@@ -423,7 +438,7 @@ export default function InspectionsPage() {
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider font-mono">
                 Assessed Condition
               </span>
-              <Badge tone={detail.overallCondition} size="md">{detail.reviewStatus==='Scheduled'?'Not assessed':detail.overallCondition}</Badge>
+              <Badge tone={detail.overallCondition} size="md">{detail.reviewStatus==='Scheduled'||detail.reviewStatus==='Cancelled'?'Not assessed':detail.overallCondition}</Badge>
             </div>
 
             {detail.notes && (
@@ -435,7 +450,7 @@ export default function InspectionsPage() {
               </div>
             )}
 
-            <section className="border rounded p-3 space-y-2"><strong>Workflow: {detail.reviewStatus}</strong>{detail.scheduledDate&&<p>Scheduled: {detail.scheduledDate}</p>}{detail.reviewNote&&<p>{detail.reviewNote}</p>}{['Scheduled','Returned'].includes(detail.reviewStatus)&&Number(detail.officer?.id)===Number(user?.id)&&<Button onClick={editScheduled}>Capture / revise findings</Button>}{manager&&detail.reviewStatus==='Submitted'&&Number(detail.officer?.id)!==Number(user?.id)&&<><textarea className="text-input" value={reviewNote} onChange={e=>setReviewNote(e.target.value)} placeholder="Technical review note"/><Button disabled={saving||reviewNote.trim().length<10} onClick={()=>review('Approved')}>Approve</Button><Button disabled={saving||reviewNote.trim().length<10} onClick={()=>review('Returned')}>Return</Button></>}</section>
+            <section className="border rounded p-3 space-y-2"><strong>Workflow: {detail.reviewStatus}</strong>{manager&&detail.reviewStatus==='Scheduled'&&<div className="flex gap-2"><Button onClick={()=>openScheduleChange('reschedule')}>Reschedule / reassign</Button><Button variant="secondary" onClick={()=>openScheduleChange('cancel')}>Cancel schedule</Button></div>}{detail.scheduledDate&&<p>Scheduled: {detail.scheduledDate}</p>}{detail.reviewNote&&<p>{detail.reviewNote}</p>}{['Scheduled','Returned'].includes(detail.reviewStatus)&&Number(detail.officer?.id)===Number(user?.id)&&<Button onClick={editScheduled}>Capture / revise findings</Button>}{manager&&detail.reviewStatus==='Submitted'&&Number(detail.officer?.id)!==Number(user?.id)&&<><textarea className="text-input" value={reviewNote} onChange={e=>setReviewNote(e.target.value)} placeholder="Technical review note"/><Button disabled={saving||reviewNote.trim().length<10} onClick={()=>review('Approved')}>Approve</Button><Button disabled={saving||reviewNote.trim().length<10} onClick={()=>review('Returned')}>Return</Button></>}</section>
             {/* Checklist Items Table */}
             <div>
               <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono mb-3 flex items-center gap-1.5">
@@ -511,7 +526,7 @@ export default function InspectionsPage() {
               )}
 
               {/* Upload Site Photos Form */}
-              <form onSubmit={uploadPhotos} className="p-4 bg-slate-50 rounded-md border border-slate-200 space-y-3">
+              {['Submitted','Returned','Legacy'].includes(detail.reviewStatus)&&(manager||Number(detail.officer?.id)===Number(user?.id))&&<form onSubmit={uploadPhotos} className="p-4 bg-slate-50 rounded-md border border-slate-200 space-y-3">
                 <div className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono flex items-center gap-1.5">
                   <Upload className="w-4 h-4 text-[#01275f]" />
                   <span>Attach Additional Field Photos</span>
@@ -535,12 +550,13 @@ export default function InspectionsPage() {
                     Upload Photographic Evidence
                   </Button>
                 </div>
-              </form>
+              </form>}
             </div>
           </div>
         )}
       </SlideOver>
 
+      <Modal isOpen={Boolean(scheduleChange)} onClose={()=>setScheduleChange(null)} title={scheduleChange?.action==='cancel'?'Cancel inspection':'Reschedule inspection'}>{scheduleChange&&<form onSubmit={saveScheduleChange} className="space-y-3">{scheduleChange.action==='reschedule'&&<><Input label="New date" type="date" required value={scheduleChange.scheduledDate} onChange={e=>setScheduleChange(v=>({...v,scheduledDate:e.target.value}))}/><Select label="Officer" required value={scheduleChange.officerId} onChange={e=>setScheduleChange(v=>({...v,officerId:e.target.value}))}>{officers.map(o=><option key={o.id} value={o.id}>{o.full_name}</option>)}</Select></>}<label className="block text-xs font-semibold">Reason<textarea className="text-input w-full" required minLength={10} maxLength={5000} value={scheduleChange.note} onChange={e=>setScheduleChange(v=>({...v,note:e.target.value}))}/></label>{error&&<p role="alert" className="text-red-700 text-xs">{error}</p>}<Button type="submit" disabled={saving||scheduleChange.note.trim().length<10}>Confirm {scheduleChange.action}</Button></form>}</Modal>
       <Modal isOpen={scheduleOpen} onClose={()=>setScheduleOpen(false)} title="Schedule field inspection"><form onSubmit={saveSchedule} className="space-y-3"><Select label="Scheme" required value={schedule.schemeId} onChange={e=>setSchedule(v=>({...v,schemeId:e.target.value}))}><option value="">Select scheme</option>{schemes.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</Select><Select label="Officer" required value={schedule.officerId} onChange={e=>setSchedule(v=>({...v,officerId:e.target.value}))}><option value="">Select officer</option>{officers.map(o=><option key={o.id} value={o.id}>{o.full_name}</option>)}</Select><Input label="Scheduled date" type="date" required value={schedule.scheduledDate} onChange={e=>setSchedule(v=>({...v,scheduledDate:e.target.value}))}/><Button type="submit" disabled={saving}>Schedule</Button></form></Modal>
       {/* Add Inspection Modal */}
       <Modal
