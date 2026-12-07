@@ -28,11 +28,11 @@ export async function listTasks(req,res){
  const {status,equipment_id,assigned_to,overdue}=req.query;
  const where={};
  if(status==='Cancelled')where.cancelled_at={[Op.ne]:null};
- else if(status){if(!['Pending','Overdue','Completed'].includes(status))throw fail('Invalid status');where.status=status;where.cancelled_at=null;}
+ else if(status){if(!['Pending','Overdue','Completed'].includes(status))throw fail('Invalid status');where.cancelled_at=null;if(status==='Completed')where.status='Completed';else{where.status={[Op.in]:active};where.due_date=status==='Overdue'?{[Op.lt]:harareToday()}:{[Op.gte]:harareToday()};}}
  if(equipment_id)where.equipment_id=id(equipment_id);
  if(assigned_to)where.assigned_to=id(assigned_to);
  if(req.user.role==='Technician')where.assigned_to=req.user.id;
- if(overdue==='true'){where.due_date={[Op.lt]:harareToday()};where.status={[Op.in]:active};where.cancelled_at=null;}
+ if(overdue==='true'){if(status&&status!=='Overdue')throw fail('Conflicting maintenance status filters');where.due_date={[Op.lt]:harareToday()};where.status={[Op.in]:active};where.cancelled_at=null;}
  const tasks=await MaintenanceTask.findAll({where,include:[Equipment,{model:User,as:'assignee',attributes:['full_name']},MaintenanceLog],order:[['due_date','ASC'],['id','ASC']]});
  res.json(tasks.map(t=>({...t.toJSON(),status:t.cancelled_at?'Cancelled':active.includes(t.status)?statusFor(t.due_date):t.status})));
 }
