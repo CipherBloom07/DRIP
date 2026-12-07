@@ -53,7 +53,7 @@ const navigation = [
     section: 'GOVERNANCE & AUDIT',
     items: [
       { label: 'Personnel & Roles', icon: Users, to: '/users', ready: true, admin: true },
-      { label: 'System Audit Logs', icon: ShieldCheck, to: '/audit', ready: true, roles: ['Admin','Manager'] },
+      { label: 'System Audit Logs', icon: ShieldCheck, to: '/audit', ready: true, roles: ['Admin'] },
     ],
   },
 ];
