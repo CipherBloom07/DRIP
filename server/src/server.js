@@ -36,6 +36,7 @@ async function start() {
           const count = await runOverdueCheck();
           if (count) console.log('Maintenance tasks marked overdue: ' + count);
         } catch (error) { console.error('Overdue maintenance check failed:', error.message); }
+        try { const {runInspectionReminders}=await import('./controllers/inspectionController.js'); await runInspectionReminders(); } catch(error){console.error('Inspection reminder check failed:',error.message);}
       })();
       try { await overdueRunning; } finally { overdueRunning = undefined; }
     };
