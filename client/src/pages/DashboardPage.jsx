@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   Activity,
@@ -18,6 +18,7 @@ import {
   Building2,
 } from 'lucide-react';
 import api from '../api.js';
+import {useAuth} from '../../context/AuthContext.jsx';
 import HistoricalBaselinePanel from '../components/ui/HistoricalBaselinePanel.jsx';
 import Button from '../components/ui/Button.jsx';
 import Badge from '../components/ui/Badge.jsx';
@@ -32,61 +33,38 @@ export default function DashboardPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const inFlight = useRef(false);
-  const active = useRef(false);
-  async function loadData(background = false) {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    if (!background) setLoading(true);
-    try {
-      const [statsRes, mapRes] = await Promise.all([
-        api.get('/dashboard/stats'),
-        api.get('/dashboard/map'),
-      ]);
-      if (active.current) {
-        setStats(statsRes.data);
-        setSchemes(mapRes.data);
-        setError('');
-      }
-    } catch (requestError) {
-      if (active.current) setError(requestError.response?.data?.error || 'Live department statistics could not be loaded. Last successful data, if any, is shown below.');
-    } finally {
-      inFlight.current = false;
-      if (active.current) setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    active.current = true;
-    loadData();
-    const refresh = () => { if (!document.hidden) loadData(true); };
-    const timer = setInterval(refresh, 60000);
-    window.addEventListener('focus', refresh);
-    return () => { active.current = false; clearInterval(timer); window.removeEventListener('focus', refresh); };
-  }, []);
-
+  const {user}=useAuth();
+  const [province,setProvince]=useState(''),[district,setDistrict]=useState('');
+  const [provinces,setProvinces]=useState([]),[districts,setDistricts]=useState([]),[filterError,setFilterError]=useState('');
+  const request=useRef(0);
+  useEffect(()=>{let active=true;api.get('/locations/provinces').then(r=>{if(active)setProvinces(r.data.provinces);}).catch(()=>{if(active)setFilterError('Province options unavailable');});return()=>{active=false;};},[]);
+  useEffect(()=>{let active=true;setDistricts([]);if(province)api.get('/locations/provinces/'+province+'/districts').then(r=>{if(active)setDistricts(r.data.districts);}).catch(()=>{if(active)setFilterError('District options unavailable');});return()=>{active=false;};},[province]);
+  const loadData=useCallback(async(background=false)=>{
+    const version=++request.current;
+    if(!background)setLoading(true);
+    try{
+      const params={provinceId:province||undefined,districtId:district||undefined};
+      const [statsRes,mapRes]=await Promise.all([api.get('/dashboard/stats',{params}),api.get('/dashboard/map',{params})]);
+      if(version===request.current){setStats(statsRes.data);setSchemes(mapRes.data);setError('');}
+    }catch(e){if(version===request.current)setError(e.response?.data?.error||'Dashboard unavailable. Last successful snapshot, if any, is shown.');}
+    finally{if(version===request.current)setLoading(false);}
+  },[province,district]);
+  useEffect(()=>{
+    setStats(null);setSchemes([]);setSelectedScheme(null);setError('');loadData();
+    const refresh=()=>{if(!document.hidden)loadData(true);};
+    const timer=setInterval(refresh,60000);
+    window.addEventListener('focus',refresh);
+    return()=>{++request.current;clearInterval(timer);window.removeEventListener('focus',refresh);};
+  },[loadData]);
   const provincialEntries = Object.entries(stats?.provinceStats || {}).sort((a,b)=>b[1].total-a[1].total);
 
   // Government Audit / Official CSV Export
   function exportProvincialSummaryCSV() {
-    const rows = [
-      ['Province', 'Total Schemes', 'Functional Schemes', 'Functional Rate (%)', 'Total Area (ha)'],
-      ...provincialEntries.map(([prov, data]) => [
-        `"${prov}"`,
-        data.total,
-        data.functional,
-        data.total > 0 ? Math.round((data.functional / data.total) * 100) : 0,
-        Math.round(data.hectares),
-      ]),
-    ];
-    const csvContent = 'data:text/csv;charset=utf-8,' + rows.map(e => e.join(',')).join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `DRIP_Provincial_Performance_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    if(!stats||error||loading)return;
+    const rows=[['Province','Total Schemes','Functional Schemes','Functional Rate (%)','Recorded Area (ha)','Schemes with recorded area'],...provincialEntries.map(([p,d])=>[p,d.total,d.functional,d.total?Math.round(d.functional/d.total*1000)/10:'',d.areaRecorded?d.hectares:'',d.areaRecorded])];
+    const cell=v=>{let value=String(v??'');if(/^[=+@\-\t\r]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"';};
+    const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+    const link=document.createElement('a');link.href=url;link.download='DRIP_Provincial_Performance_'+new Date().toISOString().slice(0,10)+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
 
   return (
@@ -103,7 +81,7 @@ export default function DashboardPage() {
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
               Executive Operations Dashboard
             </h1>
-            <Badge tone="navy" size="sm" uppercase>NATIONAL MONITORING</Badge>
+            <Badge tone="navy" size="sm" uppercase>{user?.role==='Admin'?'NATIONAL MONITORING':'ASSIGNED JURISDICTION'}</Badge>
           </div>
           <p className="text-xs text-slate-600 mt-1 max-w-2xl leading-relaxed">
             Consolidated operational registry of national irrigation schemes, mechanical condition audits, and provincial infrastructure performance.
@@ -114,7 +92,7 @@ export default function DashboardPage() {
           <Button
             variant="secondary"
             size="sm"
-            disabled={!stats || !!error}
+            disabled={!stats || !!error || loading}
             onClick={exportProvincialSummaryCSV}
             icon={Download}
           >
@@ -137,6 +115,12 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-wrap items-end gap-3">
+        <label className="field-control">Province<select className="text-input" value={province} onChange={e=>{setProvince(e.target.value);setDistrict('');setFilterError('');}}><option value="">All authorized provinces</option>{provinces.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label className="field-control">District<select className="text-input" disabled={!province} value={district} onChange={e=>setDistrict(e.target.value)}><option value="">All authorized districts</option>{districts.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+        <Button variant="secondary" onClick={()=>{setProvince('');setDistrict('');}}>Clear filters</Button>
+        {filterError&&<p role="alert" className="text-xs text-red-700">{filterError}</p>}
+      </div>
       {error && (
         <div className="p-4 rounded-md bg-[#fef2f2] border border-[#fecaca] text-[#991b1b] text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -215,7 +199,7 @@ export default function DashboardPage() {
               <span className="text-3xl font-extrabold text-slate-900 font-mono tracking-tight tabular-nums">
                 {stats?.totalOpenFaults ?? '—'}
               </span>
-              <span className="text-xs text-slate-500 font-medium">pending dispatch</span>
+              <span className="text-xs text-slate-500 font-medium">active incidents</span>
             </div>
             <div className="mt-3 flex items-center justify-between text-[11px] text-slate-600 pt-2.5 border-t border-slate-100">
               <span className="text-slate-500">Triage Queue</span>
@@ -256,7 +240,7 @@ export default function DashboardPage() {
         {[
           ['Recorded scheme area',stats?.hectares==null?'—':stats.hectares.toLocaleString()+' ha','Area reported for '+(stats?.areaRecorded??'—')+' schemes','/schemes'],
           ['Equipment in good condition',stats?.goodConditionRate==null?'—':stats.goodConditionRate+'%',(stats?.totalEquipment??'—')+' registered assets','/equipment'],
-          ['Inspection coverage',stats?.inspectionCoverage==null?'—':stats.inspectionCoverage+'%',(stats?.totalInspections??'—')+' recorded inspections (all time)','/inspections'],
+          ['Inspection coverage',stats?.inspectionCoverage==null?'—':stats.inspectionCoverage+'%',(stats?.totalInspections??'—')+' approved or legacy inspections (all time)','/inspections'],
           ['Fault resolution',stats?.resolutionRate==null?'—':stats.resolutionRate+'%',(stats?.resolvedFaults??'—')+' resolved or closed','/faults'],
           ['Recorded repair costs',stats?.recordedRepairCost==null?'—':stats.recordedRepairCost.toLocaleString(undefined,{minimumFractionDigits:2}),'Recorded fault costs (all time)','/faults'],
           ['Average repair duration',stats?.avgRepairDays==null?'—':stats.avgRepairDays+' days',(stats?.repairSamples??'—')+' dated resolutions','/faults'],
@@ -278,7 +262,7 @@ export default function DashboardPage() {
             <div>
               <CardTitle className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-[#01275f]" strokeWidth={1.75} />
-                <span>National Irrigation Spatial Registry</span>
+                <span>Irrigation Spatial Registry</span>
               </CardTitle>
               <CardDescription>
                 Geographic distribution of scheme coordinates across Zimbabwean provinces with operational status markers.
@@ -404,7 +388,7 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
 
-      <HistoricalBaselinePanel />
+      {user?.role==='Admin'&&<HistoricalBaselinePanel />}
 
       {/* 5. Scheme Detail Slide-Over Inspector */}
       <SlideOver
@@ -426,13 +410,13 @@ export default function DashboardPage() {
               <div className="p-4 rounded-md bg-slate-50 border border-slate-200">
                 <div className="text-[11px] font-bold text-slate-500 uppercase font-mono">Irrigated Area</div>
                 <div className="text-xl font-extrabold text-slate-900 font-mono mt-1 tabular-nums">
-                  {selectedScheme.hectares || '—'} ha
+                  {selectedScheme.hectares ?? '—'} ha
                 </div>
               </div>
               <div className="p-4 rounded-md bg-slate-50 border border-slate-200">
                 <div className="text-[11px] font-bold text-slate-500 uppercase font-mono">Beneficiary Farmers</div>
                 <div className="text-xl font-extrabold text-slate-900 font-mono mt-1 tabular-nums">
-                  {selectedScheme.farmerCount || 0}
+                  {selectedScheme.farmerCount ?? '—'}
                 </div>
               </div>
             </div>
