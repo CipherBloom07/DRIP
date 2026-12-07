@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import api from '../api.js';
 import {useAuth} from '../../context/AuthContext.jsx';
+import DashboardActivity from '../components/DashboardActivity.jsx';
 import HistoricalBaselinePanel from '../components/ui/HistoricalBaselinePanel.jsx';
 import Button from '../components/ui/Button.jsx';
 import Badge from '../components/ui/Badge.jsx';
@@ -254,6 +255,7 @@ export default function DashboardPage() {
         <p className="text-xs text-slate-500 mt-1">Matched equipped and functional area records only: {stats?.pairedSchemes??'—'} of {stats?.totalSchemes??'—'} schemes. Not a complete national estimate unless coverage is complete.</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-3">{[['Equipped area',stats?.equippedHa,' ha'],['Functional area',stats?.functionalHa,' ha'],['Area functionality',stats?.areaFunctionality,'%']].map(([label,value,unit])=><div key={label} className="border rounded p-3"><p className="text-xs text-slate-500">{label}</p><p className="text-xl font-bold text-[#01275f]">{value==null?'—':value.toLocaleString()+unit}</p></div>)}</div>
       </section>
+      <DashboardActivity province={province} district={district}/>
       {/* 3. GIS Geospatial Map & Provincial Performance Matrix */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Interactive GIS Spatial Overview */}
@@ -270,7 +272,7 @@ export default function DashboardPage() {
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700">
-                {schemes.filter(s => s.gpsLat && s.gpsLng).length} Coordinates Mapped
+                {schemes.length} Coordinates Mapped
               </span>
             </div>
           </CardHeader>
