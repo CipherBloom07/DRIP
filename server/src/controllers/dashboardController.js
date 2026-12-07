@@ -1,5 +1,6 @@
 import { Op } from 'sequelize';
 import { Scheme, Fault, MaintenanceTask, District, Province, Equipment, Inspection, sequelize } from '../models/index.js';
+import { summarizeAreas } from '../utils/schemeMeasurements.js';
 import { summarizeDashboard } from '../utils/dashboardMetrics.js';
 
 function parseId(value) {
@@ -19,14 +20,14 @@ function localToday() {
 export async function getStats(req,res){
   const filter=filters(req);
   const result=await sequelize.transaction({isolationLevel:'REPEATABLE READ'},async transaction=>{
-    const schemes=await Scheme.findAll({...filter,attributes:['id','status','hectares'],transaction});
+    const schemes=await Scheme.findAll({...filter,attributes:['id','status','hectares','equipped_ha','functional_ha','measurement_source','measured_on'],transaction});
     const ids=schemes.map(s=>s.id);
     const where={scheme_id:{[Op.in]:ids}};
     const equipment=await Equipment.findAll({where,attributes:['id','condition'],transaction});
     const faults=await Fault.findAll({where,attributes:['scheme_id','priority','status','reported_date','resolved_date','total_cost'],transaction});
     const inspections=await Inspection.findAll({where,attributes:['scheme_id'],transaction});
     const tasks=await MaintenanceTask.findAll({where:{equipment_id:{[Op.in]:equipment.map(e=>e.id)}},attributes:['status','due_date'],transaction});
-    return summarizeDashboard({schemes,equipment,faults,inspections,tasks,today:localToday()});
+    return {...summarizeDashboard({schemes,equipment,faults,inspections,tasks,today:localToday()}),...summarizeAreas(schemes)};
   });
   res.set('Cache-Control','no-store').json({...result,asOf:new Date().toISOString()});
 }
