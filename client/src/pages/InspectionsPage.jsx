@@ -71,9 +71,7 @@ export default function InspectionsPage() {
 
   useEffect(() => {
     let active = true;
-    api.get('/schemes?page=1&pageSize=100')
-      .then(res => { if (active) setSchemes(res.data.schemes || []); })
-      .catch(err => { if (active) console.warn('Could not load scheme list:', err); });
+    (async()=>{try{let all=[],page=1;while(active){const {data}=await api.get('/schemes',{params:{page,pageSize:100}});all.push(...data.schemes);if(page>=data.pagination.totalPages)break;page++;}if(active)setSchemes(all);}catch(err){if(active)setError('Could not load scheme list');}})();
     return () => { active = false; };
   }, []);
 
@@ -156,6 +154,7 @@ export default function InspectionsPage() {
   async function showDetails(id) {
     setDetail({ loading: true });
     setPhotoError('');
+    setReviewNote('');
     setPhotoFiles([]);
     try {
       const response = await api.get(`/inspections/${id}`);
@@ -553,6 +552,7 @@ export default function InspectionsPage() {
         <form onSubmit={submitInspection} className="space-y-4">
           <Select
             label="Irrigation Scheme"
+            disabled={Boolean(scheduled)}
             required
             value={form.schemeId}
             onChange={e => setForm(f => ({ ...f, schemeId: e.target.value }))}
