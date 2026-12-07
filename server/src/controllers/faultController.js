@@ -1,12 +1,15 @@
 import { Op } from 'sequelize';
-import { Fault, FaultStatusLog, FaultPart, Scheme, Equipment, User, Role, Notification, Photo, sequelize } from '../models/index.js';
+import { Fault, FaultStatusLog, FaultPart, Scheme, Equipment, EquipmentService, User, Role, Notification, Photo, sequelize } from '../models/index.js';
+import { unlink } from 'node:fs/promises';
+import path from 'node:path';
+import { processImage, validateImageSignature, UPLOAD_DIR } from '../middleware/upload.js';
 import { logAction } from '../utils/audit.js';
 
 const VALID_TRANSITIONS = {
-  'Reported': ['Assigned', 'Closed'],
-  'Assigned': ['In progress', 'Closed'],
+  'Reported': ['Assigned'],
+  'Assigned': ['In progress'],
   'In progress': ['Resolved'],
-  'Resolved': ['Closed'],
+  'Resolved': [],
   'Closed': [],
 };
 
@@ -87,6 +90,7 @@ export async function updateFaultStatus(req, res) {
   if (status === 'Closed' && fault.reported_by !== req.user.id && !['Admin', 'Manager', 'Officer'].includes(req.user.role)) {
     return { status: 403, body: { error: 'Only the reporter or a manager can close a fault' } };
   }
+  if (status === 'Resolved' && (typeof comment !== 'string' || comment.trim().length < 10 || comment.length > 5000)) return {status:400,body:{error:'Provide repair findings (10–5000 characters)'}};
   const data = { status };
   if ((status === 'Resolved' || status === 'Closed') && !fault.resolved_date) data.resolved_date = new Date();
   await fault.update(data, { transaction });
@@ -104,7 +108,7 @@ export async function addPart(req, res) {
   const fault = await Fault.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
   if (!fault) return { status: 404, body: { error: 'Fault not found' } };
   if (req.user.role === 'Technician' && fault.assigned_to !== req.user.id) return { status: 403, body: { error: 'Fault is not assigned to you' } };
-  if (fault.status === 'Closed') return { status: 409, body: { error: 'Closed faults cannot be modified' } };
+  if (['Closed','Resolved'].includes(fault.status)) return { status: 409, body: { error: 'Closed faults cannot be modified' } };
   const part = await FaultPart.create({ part_name: part_name.trim(), quantity, unit_cost, fault_id: req.params.id }, { transaction });
   const parts = await FaultPart.findAll({ where: { fault_id: req.params.id }, transaction });
   const total = parts.reduce((s, p) => s + parseFloat(p.unit_cost) * p.quantity, 0);
@@ -113,4 +117,64 @@ export async function addPart(req, res) {
   return { status: 201, body: part };
   });
   return res.status(result.status).json(result.body);
+}
+
+const reviewError=(message,status=400)=>Object.assign(new Error(message),{status});
+const reviewers=['Admin','Manager','Officer'];
+export async function verifyRepair(req,res){
+ const {decision,comment,condition}=req.body||{};
+ if(!reviewers.includes(req.user.role))throw reviewError('Reviewer permission required',403);
+ if(!['accept','return'].includes(decision)||typeof comment!=='string'||comment.trim().length<10||comment.length>5000)throw reviewError('A decision and technical verification note are required');
+ const result=await sequelize.transaction(async transaction=>{
+  const fault=await Fault.findByPk(req.params.id,{transaction,lock:transaction.LOCK.UPDATE});
+  if(!fault)throw reviewError('Fault not found',404);
+  if(fault.status!=='Resolved')throw reviewError('Only resolved faults may be reviewed',409);
+  const resolution=await FaultStatusLog.findOne({where:{fault_id:fault.id,to_status:'Resolved'},order:[['id','DESC']],transaction});
+  if(!resolution)throw reviewError('Resolution record missing; contact administrator',409);
+  if(Number(resolution.user_id)===Number(req.user.id))throw reviewError('A different officer must verify the repair',403);
+  if(decision==='accept'){
+   if(fault.equipment_id){
+    if(!['Good','Fair','Poor'].includes(condition))throw reviewError('Confirm equipment condition');
+    const asset=await Equipment.findByPk(fault.equipment_id,{transaction,lock:transaction.LOCK.UPDATE});
+    if(!asset||Number(asset.scheme_id)!==Number(fault.scheme_id))throw reviewError('Equipment association requires reconciliation',409);
+    const other=await Fault.count({where:{equipment_id:asset.id,id:{[Op.ne]:fault.id},status:{[Op.ne]:'Closed'}},transaction});
+    if(other&&condition==='Good')throw reviewError('Other unclosed faults exist; cannot certify Good condition',409);
+    const before=asset.condition;
+    await asset.update({condition},{transaction});
+    await EquipmentService.create({equipment_id:asset.id,service_date:new Date(),description:'Verified repair for fault #'+fault.id+': '+comment.trim(),performed_by:req.user.fullName||req.user.username},{transaction});
+    await logAction({userId:req.user.id,entity:'Equipment',entityId:asset.id,action:'verified_repair',before:{condition:before},after:{condition,fault_id:fault.id},ip:req.ip,transaction});
+   }
+   await fault.update({status:'Closed'},{transaction});
+  }else await fault.update({status:'In progress',resolved_date:null},{transaction});
+  await FaultStatusLog.create({fault_id:fault.id,user_id:req.user.id,from_status:'Resolved',to_status:fault.status,comment:comment.trim()},{transaction});
+  await logAction({userId:req.user.id,entity:'Fault',entityId:fault.id,action:'verify_repair',after:{decision,condition:condition||null,comment:comment.trim()},ip:req.ip,transaction});
+  if(fault.assigned_to)await notify(fault.assigned_to,'info','Repair #'+fault.id+(decision==='accept'?' verified and closed':' returned for further work'),transaction);
+  return fault;
+ });
+ res.json(result);
+}
+export async function uploadRepairEvidence(req,res){
+ if(!req.files?.length||req.files.some(f=>!validateImageSignature(f.buffer)))throw reviewError('Select valid image evidence');
+ const processed=[];
+ try{
+  const photos=await sequelize.transaction(async transaction=>{
+   const fault=await Fault.findByPk(req.params.id,{transaction,lock:transaction.LOCK.UPDATE});
+   if(!fault)throw reviewError('Fault not found',404);
+   if(!reviewers.includes(req.user.role)&&Number(fault.assigned_to)!==Number(req.user.id))throw reviewError('Fault not assigned to you',403);
+   if(!['Assigned','In progress','Resolved'].includes(fault.status))throw reviewError('Evidence cannot be added in this status',409);
+   const rows=[];
+   for(const file of req.files){const img=await processImage(file.buffer);processed.push(img.filename);rows.push(await Photo.create({fault_id:fault.id,uploaded_by:req.user.id,file_path:img.filename,mime_type:'image/jpeg',file_size:img.size,original_name:file.originalname.slice(0,255)},{transaction}));}
+   await logAction({userId:req.user.id,entity:'Fault',entityId:fault.id,action:'upload_repair_evidence',after:{photoIds:rows.map(r=>r.id)},ip:req.ip,transaction});
+   return rows;
+  });
+  res.status(201).json({photos:photos.map(p=>({id:p.id,original_name:p.original_name}))});
+ }catch(e){await Promise.allSettled(processed.map(name=>unlink(path.join(UPLOAD_DIR,name))));throw e;}
+}
+export async function getRepairEvidence(req,res){
+ const fault=await Fault.findByPk(req.params.id);
+ if(!fault)throw reviewError('Fault not found',404);
+ if(!reviewers.includes(req.user.role)&&Number(fault.assigned_to)!==Number(req.user.id)&&Number(fault.reported_by)!==Number(req.user.id))throw reviewError('Evidence access denied',403);
+ const photo=await Photo.findOne({where:{id:req.params.photoId,fault_id:fault.id}});
+ if(!photo||!/^([a-f0-9]{32})\.jpg$/.test(photo.file_path))throw reviewError('Photo not found',404);
+ res.set('Cache-Control','private, no-store').sendFile(photo.file_path,{root:UPLOAD_DIR});
 }
