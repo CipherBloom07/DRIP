@@ -32,6 +32,7 @@ import EmptyState from '../components/ui/EmptyState.jsx';
 
 const STATUSES = ['Functional', 'Partially functional', 'Non-functional'];
 const EMPTY_FORM = {
+  equippedHa:'',functionalHa:'',irrigationMethod:'',powerSource:'',measurementSource:'',measuredOn:'',
   name: '',
   provinceId: '',
   districtId: '',
@@ -55,6 +56,7 @@ function formatNumber(value, digits = 0) {
 function buildPayload(form) {
   return {
     name: form.name.trim(),
+    equippedHa:form.equippedHa===''?null:Number(form.equippedHa),functionalHa:form.functionalHa===''?null:Number(form.functionalHa),irrigationMethod:form.irrigationMethod||null,powerSource:form.powerSource||null,measurementSource:form.measurementSource||null,measuredOn:form.measuredOn||null,
     districtId: Number(form.districtId),
     ward: form.ward.trim() || null,
     hectares: form.hectares === '' ? null : Number(form.hectares),
@@ -183,6 +185,7 @@ export default function SchemeRegisterPage() {
     setEditingScheme(scheme);
     setForm({
       name: scheme.name,
+      equippedHa:String(scheme.equippedHa??''),functionalHa:String(scheme.functionalHa??''),irrigationMethod:scheme.irrigationMethod||'',powerSource:scheme.powerSource||'',measurementSource:scheme.measurementSource||'',measuredOn:scheme.measuredOn||'',
       provinceId: scheme.district?.provinceId ? String(scheme.district.provinceId) : '',
       districtId: String(scheme.districtId),
       ward: scheme.ward || '',
@@ -591,6 +594,7 @@ export default function SchemeRegisterPage() {
               </div>
             </div>
 
+            <div className="grid grid-cols-2 gap-3">{[['Equipped hectares',detail.scheme.equippedHa],['Functional hectares',detail.scheme.functionalHa],['Irrigation method',detail.scheme.irrigationMethod],['Power source',detail.scheme.powerSource],['Measurement source',detail.scheme.measurementSource],['Measurement date',detail.scheme.measuredOn]].map(([label,value])=><div key={label} className="border rounded-md p-3"><div className="text-xs text-slate-500">{label}</div><div className="font-semibold">{value??'Not recorded'}</div></div>)}</div>
             {/* Metadata Fields */}
             <div className="space-y-2.5 text-xs">
               <div className="flex justify-between py-2 border-b border-slate-100">
@@ -762,6 +766,7 @@ export default function SchemeRegisterPage() {
             />
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{[['Equipped hectares','equippedHa','number'],['Functional hectares','functionalHa','number'],['Irrigation method','irrigationMethod','text'],['Power source','powerSource','text'],['Measurement source','measurementSource','text'],['Measurement date','measuredOn','date']].map(([label,key,type])=><Input key={key} label={label} type={type} {...(type==='number'?{min:0,step:'0.01'}:{})} value={form[key]} onChange={e=>updateForm(key,e.target.value)}/>)}</div>
           <Select
             label="Operational Status"
             value={form.status}
