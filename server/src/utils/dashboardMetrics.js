@@ -28,6 +28,7 @@ export function summarizeDashboard({schemes=[],equipment=[],faults=[],inspection
   }
   for(const i of inspections)inspected.add(i.scheme_id);
   for(const t of tasks){
+    if(t.cancelled_at)continue;
     if(t.status==='Completed')maintenance.completed++;
     else if(t.due_date && t.due_date<today)maintenance.overdue++;
     else maintenance.pending++;
