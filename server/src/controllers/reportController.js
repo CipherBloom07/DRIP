@@ -1,14 +1,15 @@
 import { Op } from 'sequelize';
+import { intersectScope } from '../utils/geographicScope.js';
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Scheme, Fault, Equipment, District, Province, FaultPart, MaintenanceLog, MaintenanceTask, Inspection } from '../models/index.js';
 
-function geography(query){
+function geography(query,user){
  const where={};for(const [key,column] of [['provinceId','province_id'],['districtId','id']])if(query[key]!==undefined&&query[key]!==''){const n=Number(query[key]);if(!Number.isSafeInteger(n)||n<1)throw Object.assign(new Error('Invalid geographic filter'),{status:400});where[column]=n;}
- return {model:District,required:true,where,include:[Province]};
+ return {model:District,required:true,where:intersectScope(user,where),include:[Province]};
 }
-function schemeScope(query){return {model:Scheme,required:true,include:[geography(query)]};}
+function schemeScope(query,user){return {model:Scheme,required:true,include:[geography(query,user)]};}
 function monthRange(query) {
   const now = new Date();
   const month = query.month ? Number(query.month) - 1 : now.getMonth();
@@ -21,7 +22,7 @@ function monthRange(query) {
 
 export async function monthlyStatus(req, res) {
 
-  const schemes = await Scheme.findAll({ include: [geography(req.query)] });
+  const schemes = await Scheme.findAll({ include: [geography(req.query,req.user)] });
   const rows = schemes.map(s => [s.name, s.District?.Province?.name || '', s.District?.name || '', s.hectares, s.equipped_ha,s.functional_ha,s.measurement_source,s.measured_on,s.farmer_count, s.status]);
   const counts = { Functional: 0, 'Partially functional': 0, 'Non-functional': 0 };
   schemes.forEach(s => counts[s.status]++);
@@ -32,7 +33,7 @@ export async function monthlyStatus(req, res) {
 
 export async function faultRepairReport(req, res) {
   const { start, end, label } = monthRange(req.query);
-  const faults = await Fault.findAll({ where: { reported_date: { [Op.between]: [start, end] } }, include: [schemeScope(req.query), FaultPart] });
+  const faults = await Fault.findAll({ where: { reported_date: { [Op.between]: [start, end] } }, include: [schemeScope(req.query,req.user), FaultPart] });
   const rows = faults.map(f => [f.id, f.Scheme?.name || '', f.priority, f.status, f.reported_date, f.resolved_date || '-', f.total_cost]);
   const summary = [
     ['Metric', 'Value'],
@@ -46,7 +47,7 @@ export async function faultRepairReport(req, res) {
 }
 
 export async function equipmentConditionReport(req, res) {
-  const items = await Equipment.findAll({ include: [schemeScope(req.query)] });
+  const items = await Equipment.findAll({ include: [schemeScope(req.query,req.user)] });
   const rows = items.map(e => [e.name, e.type, e.Scheme?.name || '', e.condition, e.installation_date || '-']);
   const counts = { Good: 0, Fair: 0, Poor: 0 };
   items.forEach(e => counts[e.condition]++);
@@ -81,12 +82,12 @@ function sendReport(res, req, title, headers, rows, summary) {
 }
 export async function maintenanceReport(req,res){
  const {start,end,label}=monthRange(req.query);
- const tasks=await MaintenanceTask.findAll({include:[{model:Equipment,required:true,include:[schemeScope(req.query)]},{model:MaintenanceLog,required:true,where:{completed_date:{[Op.between]:[start,end]}}}]});
+ const tasks=await MaintenanceTask.findAll({include:[{model:Equipment,required:true,include:[schemeScope(req.query,req.user)]},{model:MaintenanceLog,required:true,where:{completed_date:{[Op.between]:[start,end]}}}]});
  const rows=tasks.flatMap(t=>(t.MaintenanceLogs||[]).map(l=>[t.Equipment?.Scheme?.name,t.Equipment?.name,t.title,l.scheduled_due_date,l.completed_date,l.next_due_date,l.notes]));
  return sendReport(res,req,'Maintenance Completion Report - '+label,['Scheme','Equipment','Task','Scheduled','Completed','Next due','Work performed'],rows,[['Metric','Value'],['Completed cycles',rows.length]]);
 }
 export async function inspectionReport(req,res){
  const {start,end,label}=monthRange(req.query);
- const rows=(await Inspection.findAll({where:{review_status:'Approved',inspection_date:{[Op.between]:[start,end]}},include:[schemeScope(req.query)]})).map(i=>[i.id,i.Scheme?.name,i.Scheme?.District?.Province?.name,i.inspection_date,i.overall_condition,i.review_status,i.review_note]);
+ const rows=(await Inspection.findAll({where:{review_status:'Approved',inspection_date:{[Op.between]:[start,end]}},include:[schemeScope(req.query,req.user)]})).map(i=>[i.id,i.Scheme?.name,i.Scheme?.District?.Province?.name,i.inspection_date,i.overall_condition,i.review_status,i.review_note]);
  return sendReport(res,req,'Approved Inspection Report - '+label,['ID','Scheme','Province','Date','Condition','Review status','Review note'],rows,[['Metric','Value'],['Approved inspections',rows.length]]);
 }
