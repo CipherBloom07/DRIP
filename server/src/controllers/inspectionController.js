@@ -7,6 +7,8 @@ import {
 import { logAction } from '../utils/audit.js';
 import { processImage, UPLOAD_DIR, validateImageSignature } from '../middleware/upload.js';
 
+import { harareToday } from '../utils/maintenanceDates.js';
+const reviewers=['Admin','Manager','Officer'];
 const CONDITIONS = ['Good', 'Fair', 'Poor'];
 const CONDITION_ORDER = { Good: 0, Fair: 1, Poor: 2 };
 const MAX_ITEMS = 50;
@@ -146,6 +148,7 @@ function publicInspection(inspection) {
       fullName: inspection.officer.full_name,
     } : null,
     inspectionDate: inspection.inspection_date,
+    reviewStatus:inspection.review_status,scheduledDate:inspection.scheduled_date,reviewNote:inspection.review_note,reviewedAt:inspection.reviewed_at,revision:inspection.revision,
     overallCondition: inspection.overall_condition,
     notes: inspection.notes,
     items: (inspection.InspectionItems || []).map(item => ({
@@ -193,6 +196,7 @@ export async function listInspections(req, res) {
   const pageSize = pageParameter(req.query.pageSize, 'Page size', 25, 100);
   const where = {};
   if (schemeId !== undefined) where.scheme_id = schemeId;
+  if(req.user.role==='FieldOfficer')where.officer_id=req.user.id;
   if (condition) where.overall_condition = condition;
   if (fromDate || toDate) {
     where.inspection_date = {
@@ -224,6 +228,7 @@ export async function getInspection(req, res) {
   const id = positiveInteger(req.params.id, 'Inspection ID');
   const inspection = await Inspection.findByPk(id, { include: inspectionIncludes({ includePhotos: true }) });
   if (!inspection) throw requestError('Inspection not found', 404);
+  if(req.user.role==='FieldOfficer'&&Number(inspection.officer_id)!==Number(req.user.id))throw requestError('Inspection access denied',403);
   const faults=await Fault.findAll({where:{inspection_item_id:{[Op.in]:inspection.InspectionItems.map(i=>i.id)}},attributes:['id','inspection_item_id','status','priority','equipment_id']});
   return res.json({ inspection: {...publicInspection(inspection),linkedFaults:faults} });
 }
@@ -237,6 +242,7 @@ export async function createInspection(req, res) {
     const created = await Inspection.create({
       scheme_id: input.schemeId,
       officer_id: req.user.id,
+      review_status:'Submitted',
       inspection_date: input.inspectionDate,
       notes: input.notes,
       overall_condition: input.overallCondition,
@@ -275,6 +281,8 @@ export async function uploadPhotos(req, res) {
   }
   const inspection = await Inspection.findByPk(id);
   if (!inspection) throw requestError('Inspection not found', 404);
+  if(!reviewers.includes(req.user.role)&&Number(inspection.officer_id)!==Number(req.user.id))throw requestError('Inspection access denied',403);
+  if(!['Submitted','Returned','Legacy'].includes(inspection.review_status))throw requestError('Evidence cannot be added in this state',409);
   if (req.files.some(file => !validateImageSignature(file.buffer))) {
     throw requestError('One or more uploaded files are not valid images');
   }
@@ -283,6 +291,8 @@ export async function uploadPhotos(req, res) {
   try {
     for (const file of req.files) processedFiles.push(await processImage(file.buffer));
     const photos = await sequelize.transaction(async transaction => {
+      const locked=await Inspection.findByPk(id,{transaction,lock:transaction.LOCK.UPDATE});
+      if(!locked||!['Submitted','Returned','Legacy'].includes(locked.review_status))throw requestError('Inspection state changed',409);
       const records = await Photo.bulkCreate(processedFiles.map((processed, index) => ({
         file_path: processed.filename,
         mime_type: 'image/jpeg',
@@ -343,6 +353,7 @@ export async function generateInspectionFaults(req,res){
   const inspection=await Inspection.findByPk(id,{transaction,lock:transaction.LOCK.UPDATE});
   if(!inspection)throw requestError('Inspection not found',404);
   if(!['Admin','Manager','Officer'].includes(req.user.role)&&inspection.officer_id!==req.user.id)throw requestError('Only the inspecting officer or a manager can report these findings',403);
+  if(!['Approved','Legacy'].includes(inspection.review_status))throw requestError('Inspection requires approval before generating faults',409);
   const items=await InspectionItem.findAll({where:{inspection_id:id,id:{[Op.in]:[...requested.keys()]}},transaction});
   if(items.length!==requested.size||items.some(i=>i.condition!=='Poor'))throw requestError('Only Poor findings from this inspection may generate faults');
   const created=[],existing=[];
@@ -364,4 +375,61 @@ export async function generateInspectionFaults(req,res){
   return {created,existing};
  });
  res.status(result.created.length?201:200).json(result);
+}
+
+export async function listInspectionOfficers(req,res){
+ const users=await User.findAll({where:{is_active:true},include:[{model:Role,where:{name:{[Op.in]:['Admin','Manager','Officer','FieldOfficer']}},attributes:[]}],attributes:['id','full_name'],order:[['full_name','ASC']]});
+ res.json({officers:users});
+}
+export async function scheduleInspection(req,res){
+ const b=req.body||{},schemeId=positiveInteger(b.schemeId,'Scheme'),officerId=positiveInteger(b.officerId,'Officer'),date=validDate(b.scheduledDate,'Scheduled date',{required:true});
+ if(date<harareToday())throw requestError('Schedule cannot be in the past');
+ const result=await sequelize.transaction(async transaction=>{
+  if(!await Scheme.findByPk(schemeId,{transaction,lock:transaction.LOCK.UPDATE}))throw requestError('Scheme not found');
+  if(!await User.findOne({where:{id:officerId,is_active:true},include:[{model:Role,where:{name:{[Op.in]:['Admin','Manager','Officer','FieldOfficer']}}}],transaction}))throw requestError('Select an active inspection officer');
+  const exists=await Inspection.findOne({where:{scheme_id:schemeId,officer_id:officerId,scheduled_date:date,review_status:'Scheduled'},transaction});
+  if(exists)throw requestError('An inspection is already scheduled',409);
+  const i=await Inspection.create({scheme_id:schemeId,officer_id:officerId,inspection_date:date,scheduled_date:date,review_status:'Scheduled',overall_condition:'Good'},{transaction});
+  await Notification.create({user_id:officerId,type:'info',message:'Inspection #'+i.id+' scheduled for '+date},{transaction});
+  await logAction({userId:req.user.id,entity:'Inspection',entityId:i.id,action:'schedule',after:{schemeId,officerId,date},ip:req.ip,transaction});
+  return i.id;
+ });res.status(201).json({id:result});
+}
+export async function submitScheduledInspection(req,res){
+ const id=positiveInteger(req.params.id,'Inspection ID'),{expectedRevision,...body}=req.body||{},input=readInput(body);
+ await sequelize.transaction(async transaction=>{
+  const i=await Inspection.findByPk(id,{transaction,lock:transaction.LOCK.UPDATE});
+  if(!i)throw requestError('Inspection not found',404);
+  if(Number(i.officer_id)!==Number(req.user.id))throw requestError('Only assigned officer may submit',403);
+  if(!['Scheduled','Returned'].includes(i.review_status)||i.revision!==expectedRevision)throw requestError('Inspection changed or is not editable',409);
+  if(Number(i.scheme_id)!==input.schemeId)throw requestError('Cannot change scheduled scheme');
+  await InspectionItem.destroy({where:{inspection_id:id},transaction});
+  await InspectionItem.bulkCreate(input.items.map(item=>({...item,inspection_id:id})),{transaction});
+  await i.update({inspection_date:input.inspectionDate,notes:input.notes,overall_condition:input.overallCondition,review_status:'Submitted',revision:i.revision+1},{transaction});
+  await logAction({userId:req.user.id,entity:'Inspection',entityId:id,action:'submit',after:input,ip:req.ip,transaction});
+ });res.json({id});
+}
+export async function reviewInspection(req,res){
+ const id=positiveInteger(req.params.id,'Inspection ID'),{decision,note,expectedRevision}=req.body||{};
+ if(!['Approved','Returned'].includes(decision)||typeof note!=='string'||note.trim().length<10||note.length>5000)throw requestError('Decision and detailed review note required');
+ await sequelize.transaction(async transaction=>{
+  const i=await Inspection.findByPk(id,{transaction,lock:transaction.LOCK.UPDATE});
+  if(!i)throw requestError('Inspection not found',404);
+  if(Number(i.officer_id)===Number(req.user.id))throw requestError('Independent review required',403);
+  if(i.review_status!=='Submitted'||i.revision!==expectedRevision)throw requestError('Inspection changed or is not awaiting review',409);
+  await i.update({review_status:decision,review_note:note.trim(),reviewed_by:req.user.id,reviewed_at:new Date(),revision:i.revision+1},{transaction});
+  await Notification.create({user_id:i.officer_id,type:'info',message:'Inspection #'+id+' '+decision.toLowerCase()},{transaction});
+  await logAction({userId:req.user.id,entity:'Inspection',entityId:id,action:'review',after:{decision,note},ip:req.ip,transaction});
+ });res.json({id,reviewStatus:decision});
+}
+export async function runInspectionReminders(today=harareToday()){
+ const rows=await Inspection.findAll({attributes:['id'],where:{review_status:'Scheduled',scheduled_date:{[Op.lte]:today},reminded_on:null}});
+ let count=0;
+ for(const row of rows)count+=await sequelize.transaction(async transaction=>{
+  const i=await Inspection.findByPk(row.id,{transaction,lock:transaction.LOCK.UPDATE});
+  if(!i||i.review_status!=='Scheduled'||i.reminded_on||i.scheduled_date>today)return 0;
+  await Notification.create({user_id:i.officer_id,type:'info',message:'Inspection #'+i.id+' due '+i.scheduled_date},{transaction});
+  await i.update({reminded_on:today},{transaction});return 1;
+ });
+ return count;
 }
