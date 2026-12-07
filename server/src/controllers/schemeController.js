@@ -7,9 +7,9 @@ import {
 
 const STATUSES = ['Functional', 'Partially functional', 'Non-functional'];
 const OPTIONAL_TEXT_FIELDS = {
-  irrigation_method:{label:'Irrigation method',maxLength:100},
-  power_source:{label:'Power source',maxLength:100},
-  measurement_source:{label:'Measurement source',maxLength:255},
+  irrigation_method:{column:'irrigation_method',label:'Irrigation method',maxLength:100},
+  power_source:{column:'power_source',label:'Power source',maxLength:100},
+  measurement_source:{column:'measurement_source',label:'Measurement source',maxLength:255},
   ward: { column: 'ward', label: 'Ward', maxLength: 50 },
   water_source: { column: 'water_source', label: 'Water source', maxLength: 100 },
 };
@@ -134,7 +134,7 @@ function validateSchemeInput(input, { creating = false, current = {} } = {}) {
     changes.status = 'Functional';
   }
 
-  if(Object.hasOwn(input,'measured_on')) changes.measured_on=input.measured_on||null;
+  if(Object.hasOwn(input,'measured_on')) changes.measured_on=input.measured_on===''?null:input.measured_on;
   if(changes.measured_on!==undefined && changes.measured_on!==null && (typeof changes.measured_on!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(changes.measured_on)||!Number.isFinite(Date.parse(changes.measured_on))||new Date(changes.measured_on).toISOString().slice(0,10)!==changes.measured_on||changes.measured_on>new Date().toISOString().slice(0,10)))throw validationError('Invalid measurement date');
   Object.assign(effective, changes);
   validateMeasurements(effective);
