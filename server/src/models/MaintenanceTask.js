@@ -12,6 +12,10 @@ const MaintenanceTask = sequelize.define('MaintenanceTask', {
     defaultValue: 'Once',
   },
   due_date: { type: DataTypes.DATEONLY, allowNull: false },
+  revision: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  cancelled_at: { type: DataTypes.DATE },
+  cancelled_by: { type: DataTypes.INTEGER },
+  cancellation_reason: { type: DataTypes.TEXT },
   status: {
     type: DataTypes.ENUM('Pending', 'Overdue', 'Completed'),
     allowNull: false,
