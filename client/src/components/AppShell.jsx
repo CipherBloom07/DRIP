@@ -66,7 +66,7 @@ export default function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const [unread,setUnread]=useState(null),[health,setHealth]=useState(null);
-  useEffect(()=>{let active=true,running=false;async function refresh(){if(running)return;running=true;try{const [n,h]=await Promise.allSettled([api.get('/notifications'),api.get('/health')]);if(active){setUnread(n.status==='fulfilled'?n.value.data.unreadCount:null);setHealth(h.status==='fulfilled'&&h.value.data.database==='connected');}}finally{running=false;}}refresh();const timer=setInterval(refresh,30000);window.addEventListener('focus',refresh);return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',refresh);};},[user?.id,location.pathname]);
+  useEffect(()=>{let active=true,running=false;async function refresh(){if(running)return;running=true;try{const [n,h]=await Promise.allSettled([api.get('/notifications/count'),api.get('/health')]);if(active){setUnread(n.status==='fulfilled'?n.value.data.unreadCount:null);setHealth(h.status==='fulfilled'&&h.value.data.database==='connected');}}finally{running=false;}}refresh();const timer=setInterval(refresh,30000);window.addEventListener('focus',refresh);window.addEventListener('drip:notifications-changed',refresh);return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',refresh);window.removeEventListener('drip:notifications-changed',refresh);};},[user?.id,location.pathname]);
 
   async function handleLogout() {
     setLoggingOut(true);
