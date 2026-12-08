@@ -5,7 +5,7 @@ export function summarizeDashboard({schemes=[],equipment=[],faults=[],inspection
   const equipmentCondition = {Good:0,Fair:0,Poor:0};
   const schemeStatuses = {Functional:0,'Partially functional':0,'Non-functional':0};
   const maintenance = {pending:0,overdue:0,completed:0};
-  let hectares=0, areaRecorded=0, resolved=0, awaitingClosure=0, repairDays=0, repairSamples=0, recordedCost=0;
+  let hectares=0, areaRecorded=0, resolved=0, awaitingClosure=0, repairDays=0, repairSamples=0, recordedCost=0, costSamples=0;
   const inspected = new Set(), faultCounts = new Map();
   for(const s of schemes){
     const p=s.District?.Province?.name || 'Unclassified';
@@ -24,7 +24,7 @@ export function summarizeDashboard({schemes=[],equipment=[],faults=[],inspection
       resolved++;
       if(f.resolved_date && f.reported_date){const d=(Date.parse(f.resolved_date)-Date.parse(f.reported_date))/86400000;if(Number.isFinite(d)&&d>=0){repairDays+=d;repairSamples++;}}
     }
-    if(f.total_cost!=null && Number.isFinite(Number(f.total_cost)))recordedCost+=Number(f.total_cost);
+    if(f.total_cost!=null && f.total_cost!=='' && Number.isFinite(Number(f.total_cost)) && Number(f.total_cost)>=0){recordedCost+=Number(f.total_cost);costSamples++;}
   }
   for(const i of inspections)inspected.add(i.scheme_id);
   for(const t of tasks){
@@ -33,5 +33,5 @@ export function summarizeDashboard({schemes=[],equipment=[],faults=[],inspection
     else if(t.due_date && t.due_date<today)maintenance.overdue++;
     else maintenance.pending++;
   }
-  return {totalSchemes:schemes.length,functional:schemeStatuses.Functional,pctFunctional:percentage(schemeStatuses.Functional,schemes.length),schemeStatuses,provinceStats,hectares:areaRecorded?Math.round(hectares*100)/100:null,areaRecorded,totalEquipment:equipment.length,equipmentCondition,goodConditionRate:percentage(equipmentCondition.Good,equipment.length),openFaults,totalOpenFaults:Object.values(openFaults).reduce((a,b)=>a+b,0),awaitingClosure,totalFaults:faults.length,resolvedFaults:resolved,resolutionRate:percentage(resolved,faults.length),avgRepairDays:repairSamples?Math.round(repairDays/repairSamples*10)/10:null,repairSamples,recordedRepairCost:Math.round(recordedCost*100)/100,recurringFaultSchemes:[...faultCounts.values()].filter(n=>n>=3).length,totalInspections:inspections.length,inspectedSchemes:inspected.size,inspectionCoverage:percentage(inspected.size,schemes.length),maintenance,overdueMaintenance:maintenance.overdue};
+  return {totalSchemes:schemes.length,functional:schemeStatuses.Functional,pctFunctional:percentage(schemeStatuses.Functional,schemes.length),schemeStatuses,provinceStats,hectares:areaRecorded?Math.round(hectares*100)/100:null,areaRecorded,totalEquipment:equipment.length,equipmentCondition,goodConditionRate:percentage(equipmentCondition.Good,equipment.length),openFaults,totalOpenFaults:Object.values(openFaults).reduce((a,b)=>a+b,0),awaitingClosure,totalFaults:faults.length,resolvedFaults:resolved,resolutionRate:percentage(resolved,faults.length),avgRepairDays:repairSamples?Math.round(repairDays/repairSamples*10)/10:null,repairSamples,recordedRepairCost:costSamples?Math.round(recordedCost*100)/100:null,costSamples,recurringFaultSchemes:[...faultCounts.values()].filter(n=>n>=3).length,totalInspections:inspections.length,inspectedSchemes:inspected.size,inspectionCoverage:percentage(inspected.size,schemes.length),maintenance,overdueMaintenance:maintenance.overdue};
 }
