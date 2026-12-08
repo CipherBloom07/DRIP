@@ -7,6 +7,7 @@ import EquipmentPage from './pages/EquipmentPage.jsx';
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import InspectionsPage from './pages/InspectionsPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
+import RegisterPage from './pages/RegisterPage.jsx';
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 import SchemeRegisterPage from './pages/SchemeRegisterPage.jsx';
 import UserManagementPage from './pages/UserManagementPage.jsx';
@@ -35,6 +36,7 @@ export default function App() {
     <Routes>
       <Route element={<PublicRoute />}>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
       </Route>
