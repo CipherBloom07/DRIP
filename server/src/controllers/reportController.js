@@ -65,28 +65,47 @@ export async function equipmentConditionReport(req, res) {
 }
 
 export function sendReport(res, req, title, headers, rows, summary) {
-  const format = req.query.format || 'json';
-  if(!['json','pdf','xlsx'].includes(format))return res.status(400).json({error:'Invalid report format'});
-  if (format === 'xlsx') {
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([headers, ...rows]), 'Report');
-    if (summary) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), 'Summary');
-    const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="${title.replace(/ /g, '_')}.xlsx"`);
-    return res.send(buf);
+ const format=req.query.format||'json';
+ if(!['json','pdf','xlsx'].includes(format))return res.status(400).json({error:'Invalid report format'});
+ const filename=title.replace(/[^a-zA-Z0-9_-]+/g,'_').slice(0,120)||'DRIP_Report';
+ const cell=v=>v==null?'':typeof v==='number'&&Number.isFinite(v)?v:String(v);
+ const reportRows=rows.map(row=>row.map(cell)),summaryRows=summary?.map(row=>row.map(cell));
+ if(format==='xlsx'){
+  const wb=XLSX.utils.book_new();
+  wb.Props={Title:title,Subject:'Department of Irrigation Development',Author:'DRIP'};
+  const sheet=(name,data)=>{
+   const ws=XLSX.utils.aoa_to_sheet(data);
+   const count=data.reduce((n,r)=>Math.max(n,r.length),0);
+   ws['!cols']=Array.from({length:count},(_,i)=>({wch:Math.min(55,Math.max(12,...data.slice(0,200).map(r=>String(r[i]??'').length+2)))}));
+   if(data.length>1&&count)ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:data.length-1,c:count-1}})};
+   XLSX.utils.book_append_sheet(wb,ws,name);
+  };
+  if(summaryRows?.length)sheet('Summary',summaryRows);
+  sheet('Report',[headers,...reportRows]);
+  res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition','attachment; filename="'+filename+'.xlsx"');
+  res.setHeader('Cache-Control','private, no-store');
+  return res.send(XLSX.write(wb,{type:'buffer',bookType:'xlsx'}));
+ }
+ if(format==='pdf'){
+  const doc=new jsPDF({orientation:'landscape',format:'a4'});
+  doc.setProperties({title,author:'DRIP',subject:'Department of Irrigation Development'});
+  const table=(head,body,startY)=>autoTable(doc,{head:[head],body,startY,margin:{top:30,bottom:18,left:12,right:12},styles:{fontSize:8,overflow:'linebreak',cellPadding:2},headStyles:{fillColor:[1,39,95]},alternateRowStyles:{fillColor:[244,247,250]},showHead:'everyPage'});
+  if(summaryRows?.length){table(summaryRows[0],summaryRows.slice(1),32);doc.addPage();}
+  table(headers,reportRows,32);
+  const pages=doc.getNumberOfPages(),width=doc.internal.pageSize.getWidth(),height=doc.internal.pageSize.getHeight();
+  for(let i=1;i<=pages;i++){
+   doc.setPage(i);doc.setTextColor(1,39,95);doc.setFontSize(11);doc.text('DEPARTMENT OF IRRIGATION DEVELOPMENT | DRIP',12,10);
+   doc.setTextColor(40,40,40);doc.setFontSize(10);doc.text(doc.splitTextToSize(title,width-24),12,17);
+   doc.setDrawColor(180,190,200);doc.line(12,27,width-12,27);
+   doc.setFontSize(8);doc.text('DRIP departmental report | Page '+i+' of '+pages,width-12,height-8,{align:'right'});
   }
-  if (format === 'pdf') {
-    const doc = new jsPDF({orientation:'landscape'});
-    doc.setFontSize(14);
-    doc.text(title, 14, 15);
-    autoTable(doc, { head: [headers], body: rows, startY: 22, styles: { fontSize: 8 } });
-    if (summary) autoTable(doc, { head: [summary[0]], body: summary.slice(1), startY: doc.lastAutoTable.finalY + 10 });
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${title.replace(/ /g, '_')}.pdf"`);
-    return res.send(Buffer.from(doc.output('arraybuffer')));
-  }
-  res.json({ title, headers, rows, summary });
+  res.setHeader('Content-Type','application/pdf');
+  res.setHeader('Content-Disposition','attachment; filename="'+filename+'.pdf"');
+  res.setHeader('Cache-Control','private, no-store');
+  return res.send(Buffer.from(doc.output('arraybuffer')));
+ }
+ return res.json({title,headers,rows,summary});
 }
 export async function maintenanceReport(req,res){
  const {start,end,label}=monthRange(req.query);
