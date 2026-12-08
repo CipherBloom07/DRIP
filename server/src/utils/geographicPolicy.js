@@ -10,3 +10,10 @@ export function geographicPolicy(user){
 export function permitsDistrict(policy,district){
  return !!district&&(policy.national||(policy.provinceIds.includes(Number(district.province_id))&&(!policy.districtId||policy.districtId===Number(district.id))));
 }
+
+export function overlapsJurisdiction(actor,target){
+ if(actor.national)return target.national||target.provinceIds.length>0;
+ if(target.national)return false;
+ if(!actor.provinceIds.some(p=>target.provinceIds.includes(p)))return false;
+ return !actor.districtId||!target.districtId||actor.districtId===target.districtId;
+}
