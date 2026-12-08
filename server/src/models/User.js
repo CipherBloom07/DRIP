@@ -10,6 +10,7 @@ const User = sequelize.define('User', {
   role_id: { type: DataTypes.INTEGER, allowNull: false },
   province_id: { type: DataTypes.INTEGER, allowNull: true },
   district_id: { type: DataTypes.INTEGER, allowNull: true },
+  registration_pending: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   is_active: { type: DataTypes.BOOLEAN, defaultValue: true },
   failed_attempts: { type: DataTypes.INTEGER, defaultValue: 0 },
   locked_until: { type: DataTypes.DATE, allowNull: true },
