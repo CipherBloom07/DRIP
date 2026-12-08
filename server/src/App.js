@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
+import { protectWriteOrigin } from './middleware/writeOrigin.js';
 import { apiLimiter } from './middleware/rateLimit.js';
 import { notFound, errorHandler } from './middleware/error.js';
 import { asyncHandler } from './middleware/asyncHandler.js';
@@ -41,7 +42,8 @@ app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173', creden
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
-app.use('/api', apiLimiter);
+app.use('/api', protectWriteOrigin, apiLimiter);
+app.use('/api', (req,res,next)=>{res.set('Cache-Control','no-store');next();});
 
 // Routes
 app.use('/api/auth', authRoutes);
