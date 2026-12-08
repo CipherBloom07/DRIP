@@ -1,4 +1,5 @@
 import { Op } from 'sequelize';
+import { listScopedPersonnel } from '../utils/scopedPersonnel.js';
 import { scopedWhere,assertScheme,assertAssignee } from '../utils/geographicScope.js';
 import { unlink } from 'node:fs/promises';
 import path from 'node:path';
@@ -388,8 +389,8 @@ export async function generateInspectionFaults(req,res){
 }
 
 export async function listInspectionOfficers(req,res){
- const users=await User.findAll({where:{is_active:true},include:[{model:Role,where:{name:{[Op.in]:['Admin','Manager','Officer','FieldOfficer']}},attributes:[]}],attributes:['id','full_name'],order:[['full_name','ASC']]});
- res.json({officers:users});
+ const officers=await listScopedPersonnel(req.user,['Admin','Manager','Officer','FieldOfficer']);
+ res.json({officers});
 }
 export async function scheduleInspection(req,res){
  const b=req.body||{},schemeId=positiveInteger(b.schemeId,'Scheme'),officerId=positiveInteger(b.officerId,'Officer'),date=validDate(b.scheduledDate,'Scheduled date',{required:true});
