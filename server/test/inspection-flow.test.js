@@ -1,3 +1,4 @@
+if(process.env.NODE_ENV!=='test'||process.env.DRIP_TEST_DATABASE_CONFIRM!=='DISPOSABLE'||!/^drip_test_[a-z0-9_]+$/.test(process.env.DB_NAME||'')||process.env.DATABASE_URL||process.env.DB_HOST!=='127.0.0.1')throw new Error('Run only through the disposable database test runner');
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { unlink } from 'node:fs/promises';
@@ -91,6 +92,7 @@ test('Inspections validate checklists, enforce permissions, filter records, and 
       email: `inspection-field-${suffix}@example.test`,
       full_name: 'Inspection Test Field Officer',
       role_id: fieldRole.id,
+      province_id: province.id, district_id: district.id,
       password_hash: await hashPassword(password),
     });
     createdUserIds.push(fieldOfficer.id);
@@ -99,6 +101,7 @@ test('Inspections validate checklists, enforce permissions, filter records, and 
       email: `inspection-tech-${suffix}@example.test`,
       full_name: 'Inspection Test Technician',
       role_id: technicianRole.id,
+      province_id: province.id, district_id: district.id,
       password_hash: await hashPassword(password),
     });
     createdUserIds.push(technician.id);
