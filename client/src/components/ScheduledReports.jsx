@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import api from '../api.js';
-const labels={'monthly-status':'Scheme status snapshot','fault-repair':'Fault and repair','equipment-condition':'Equipment condition snapshot','maintenance-completions':'Maintenance completions','approved-inspections':'Approved inspections'};
+const labels={'consolidated-performance':'Consolidated departmental performance','monthly-status':'Scheme status snapshot','fault-repair':'Fault and repair','equipment-condition':'Equipment condition snapshot','maintenance-completions':'Maintenance completions','approved-inspections':'Approved inspections'};
 export default function ScheduledReports({reportType,provinceId,districtId,scopeLabel}){
  const [frequency,setFrequency]=useState('Monthly'),[data,setData]=useState({schedules:[],runs:[]}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
  async function load(){setLoading(true);try{const r=await api.get('/reports/schedules');setData(r.data);setError('');}catch(e){setError(e.response?.data?.error||'Unable to load report schedules');}finally{setLoading(false);}}
