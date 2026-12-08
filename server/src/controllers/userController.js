@@ -25,6 +25,7 @@ function publicUser(user) {
     districtId: user.district_id,
     districtName: user.District?.name || null,
     isActive: user.is_active,
+    registrationPending: user.registration_pending,
     failedAttempts: user.failed_attempts,
     lockedUntil: user.locked_until,
     lastLoginAt: user.last_login_at,
@@ -287,7 +288,8 @@ export async function updateUserStatus(req, res) {
     if (!user) return null;
 
     await ensureNotLastAdmin(user, { is_active: isActive }, transaction, req.user.id);
-    await user.update({ is_active: isActive }, { transaction });
+    if(isActive && user.registration_pending && (user.Role?.name==='Admin'||!user.province_id))throw Object.assign(new Error('Assign a non-administrator role and province before approving this registration'),{status:400});
+    await user.update({ is_active: isActive, ...(isActive?{registration_pending:false}:{}) }, { transaction });
     await AuditLog.create({
       user_id: req.user.id,
       entity: 'User',
