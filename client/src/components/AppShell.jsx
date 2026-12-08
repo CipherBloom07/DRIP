@@ -102,11 +102,11 @@ export default function AppShell() {
     .toUpperCase();
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans">
+    <div className="h-dvh overflow-hidden bg-slate-50 text-slate-800 flex flex-col font-sans">
       {/* 1. Official Government of Zimbabwe Top Identity Banner */}
-      <GovBanner />
+      <div className="shrink-0"><GovBanner /></div>
 
-      <div className="flex-1 flex min-h-0">
+      <div className="flex-1 flex min-h-0 overflow-hidden">
         {/* Mobile Backdrop */}
         {mobileMenuOpen && (
           <div
@@ -117,7 +117,7 @@ export default function AppShell() {
 
         {/* 2. Institutional Sidebar Navigation */}
         <aside
-          className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#011a40] text-slate-300 flex flex-col transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 border-r border-[#082a5c] ${
+          className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#011a40] text-slate-300 flex flex-col transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 lg:h-full shrink-0 border-r border-[#082a5c] ${
             mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -142,7 +142,7 @@ export default function AppShell() {
           </div>
 
           {/* Navigation Items */}
-          <nav aria-label="Main Navigation" className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+          <nav aria-label="Main Navigation" className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-4 space-y-4">
             {navigation.map((group) => {
               const visibleItems = group.items.filter(item => (!item.admin || user?.role === 'Admin') && (!item.roles || item.roles.includes(user?.role)));
               if (visibleItems.length === 0) return null;
@@ -227,9 +227,9 @@ export default function AppShell() {
         </aside>
 
         {/* 3. Main Workspace View */}
-        <div className="flex-1 flex flex-col min-w-0">
+        <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
           {/* Top Administrative Header Bar */}
-          <header className="sticky top-0 z-30 h-14 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between shadow-subtle">
+          <header className="relative shrink-0 z-30 h-14 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between shadow-subtle">
             <div className="flex items-center gap-4">
               <button
                 type="button"
@@ -319,13 +319,14 @@ export default function AppShell() {
             </div>
           </header>
 
+          <div key={location.pathname} className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col">
           {/* Main Content Area */}
-          <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          <main className="flex-1 p-4 sm:p-5 lg:p-6 w-full mx-auto min-w-0">
             <Outlet />
           </main>
 
           {/* 4. Official Institutional Government Footer */}
-          <footer className="bg-[#00173b] text-slate-300 text-xs border-t border-[#082a5c] py-6 px-4 sm:px-6 lg:px-8 mt-auto">
+          <footer className="shrink-0 bg-[#00173b] text-slate-300 text-xs border-t border-[#082a5c] py-6 px-4 sm:px-6 lg:px-8 mt-auto">
             <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
               <div className="text-center md:text-left">
                 <div className="flex items-center justify-center md:justify-start gap-2">
@@ -351,6 +352,7 @@ export default function AppShell() {
               </div>
             </div>
           </footer>
+          </div>
         </div>
       </div>
     </div>
