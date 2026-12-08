@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { existsSync } from 'node:fs';
+import { assertCurrentSchema } from './utils/migrationStatus.js';
 import { validateProductionEnvironment } from './config/production.js';
 import { verifyPassword } from './utils/password.js';
 
@@ -16,12 +17,13 @@ async function start() {
       const { runMigrations } = await import('../migrations/run.js');
       await runMigrations();
     } else {
+      await assertCurrentSchema(sequelize);
       const admins = await User.findAll({ where: { is_active: true }, include: [{ model: Role, where: { name: 'Admin' } }] });
       if (!admins.length) throw new Error('Provision an authorized administrator before production startup');
       for (const admin of admins) if (await verifyPassword('Admin123', admin.password_hash)) throw new Error('Rotate the development administrator password before production startup');
     }
     const port = Number(process.env.PORT || 5000);
-    const server = app.listen(port);
+    const server = app.listen(port, process.env.BIND_HOST || (production ? '127.0.0.1' : '0.0.0.0'));
     server.once('error', async error => {
       console.error('API startup failed:', error.code === 'EADDRINUSE' ? 'Port ' + port + ' already in use; stop the existing instance.' : error.message);
       await sequelize.close();
