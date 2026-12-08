@@ -1,6 +1,6 @@
 import express from 'express';
 import { asyncHandler } from '../middleware/asyncHandler.js';
-import { monthlyStatus, faultRepairReport, equipmentConditionReport, maintenanceReport, inspectionReport } from '../controllers/reportController.js';
+import { monthlyStatus, faultRepairReport, equipmentConditionReport, maintenanceReport, inspectionReport, consolidatedPerformance } from '../controllers/reportController.js';
 import { authenticate } from '../middleware/auth.js';
 import {listSchedules,createSchedule,disableSchedule,getArchivedReport} from '../controllers/scheduledReportController.js';
 import { requirePermission,requireRole } from '../middleware/rbac.js';
@@ -9,6 +9,7 @@ const router = express.Router();
 
 router.use(authenticate, requirePermission('report:export'));
 
+router.get('/consolidated-performance',asyncHandler(consolidatedPerformance));
 router.get('/monthly-status', asyncHandler(monthlyStatus));
 router.get('/fault-repair', asyncHandler(faultRepairReport));
 router.get('/equipment-condition', asyncHandler(equipmentConditionReport));
