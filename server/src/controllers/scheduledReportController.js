@@ -3,8 +3,8 @@ import {sequelize,User,Role,Province,District,Notification} from '../models/inde
 import {completedPeriod,frequencies} from '../utils/reportPeriods.js';
 import {harareToday} from '../utils/maintenanceDates.js';
 import {logAction} from '../utils/audit.js';
-import {monthlyStatus,faultRepairReport,equipmentConditionReport,maintenanceReport,inspectionReport,sendReport} from './reportController.js';
-const handlers={'monthly-status':monthlyStatus,'fault-repair':faultRepairReport,'equipment-condition':equipmentConditionReport,'maintenance-completions':maintenanceReport,'approved-inspections':inspectionReport};
+import {monthlyStatus,faultRepairReport,equipmentConditionReport,maintenanceReport,inspectionReport,consolidatedPerformance,sendReport} from './reportController.js';
+const handlers={'monthly-status':monthlyStatus,'fault-repair':faultRepairReport,'equipment-condition':equipmentConditionReport,'maintenance-completions':maintenanceReport,'approved-inspections':inspectionReport,'consolidated-performance':consolidatedPerformance};
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const select=(sql,replacements={},transaction)=>sequelize.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
 const id=v=>{const n=Number(v);if(!Number.isSafeInteger(n)||n<1)throw fail('Invalid ID');return n;};
@@ -64,7 +64,7 @@ export async function runScheduledReports(today=harareToday()){
  if(!payload||!Array.isArray(payload.rows))throw fail('Report generation failed');
  const snapshot=['monthly-status','equipment-condition'].includes(s.report_type);
  payload.title+=snapshot?' - captured '+today:'';
- payload.summary=[...(payload.summary||[['Metric','Value']]),['Generated on',today],['Period start',period.start],['Period end',period.end],['Basis',snapshot?'Current snapshot, not historical reconstruction':'Period records as known at generation']];
+ payload.summary=[...(payload.summary||[['Metric','Value']]),['Generated on',today],['Period start',period.start],['Period end',period.end],['Basis',snapshot?'Current snapshot, not historical reconstruction':s.report_type==='consolidated-performance'?'Current snapshot plus period activity':'Period records as known at generation']];
  await sequelize.getQueryInterface().bulkInsert('report_runs',[{schedule_id:s.id,period_start:period.start,period_end:period.end,generated_at:new Date(),payload:JSON.stringify(payload)}],{transaction});
  await Notification.create({user_id:owner.id,type:'info',message:'Scheduled report ready: '+payload.title+'. Open Department Reports > Scheduled reports.'},{transaction});
  await logAction({entity:'ReportSchedule',entityId:s.id,action:'generate',after:period,transaction});
