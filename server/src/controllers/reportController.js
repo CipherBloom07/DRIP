@@ -1,3 +1,4 @@
+import { summarizeDashboard } from '../utils/dashboardMetrics.js';
 import { managementReport } from '../utils/managementReport.js';
 import { harareToday } from '../utils/maintenanceDates.js';
 import { activityPeriod } from '../utils/dashboardActivity.js';
@@ -43,12 +44,16 @@ export async function faultRepairReport(req, res) {
   const { start, end, label } = monthRange(req.query);
   const faults = await Fault.findAll({ transaction:req.reportTransaction, where: { reported_date: { [Op.between]: [start, end] } }, include: [schemeScope(req.query,req.user), FaultPart] });
   const rows = faults.map(f => [f.id, f.Scheme?.name || '', f.priority, f.status, f.reported_date, f.resolved_date || '-', f.total_cost]);
-  const summary = [
-    ['Metric', 'Value'],
-    ['Total faults', faults.length],
-    ['Open', faults.filter(f => f.status !== 'Closed').length],
-    ['Closed', faults.filter(f => f.status === 'Closed').length],
-    ['Total cost', faults.reduce((s, f) => s + parseFloat(f.total_cost || 0), 0).toFixed(2)],
+  const metrics=summarizeDashboard({faults,today:harareToday()});
+  const summary=[
+   ['Metric','Value'],
+   ['Faults reported in period',faults.length],
+   ['Currently open',metrics.totalOpenFaults],
+   ['Resolved awaiting closure',metrics.awaitingClosure],
+   ['Closed',faults.filter(f=>f.status==='Closed').length],
+   ['Recorded cost (USD)',metrics.recordedRepairCost],
+   ['Faults with recorded costs',metrics.costSamples],
+   ['Basis','Reported-date cohort; current status and costs']
   ];
   return sendReport(res, req, `Fault & Repair Report - ${label}`,
     ['ID', 'Scheme', 'Priority', 'Status', 'Reported', 'Resolved', 'Cost (USD)'], rows, summary);
