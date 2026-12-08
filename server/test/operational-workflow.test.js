@@ -43,8 +43,22 @@ test('inspection approval through repair and maintenance, with jurisdiction chec
  await call('POST','/faults/'+fault+'/verify',a,{decision:'accept',comment:'Independent pump performance verified',condition:'Good'},200);
  assert.equal((await Fault.findByPk(fault)).status,'Closed');assert.equal((await Equipment.findByPk(equipment.id)).condition,'Good');
  const task=await call('POST','/maintenance',a,{equipment_id:equipment.id,assigned_to:tech.id,title:'Fixture maintenance',frequency:'Once',due_date:today},201);
- await call('POST','/maintenance/'+task.id+'/complete',t,{notes:'Preventative service completed',expectedRevision:task.revision,expectedDueDate:task.due_date},200);
+ const completion={notes:'Preventative service completed',expectedRevision:task.revision,expectedDueDate:task.due_date};
+ const simultaneous=await Promise.all([1,2].map(()=>fetch(base+'/maintenance/'+task.id+'/complete',{method:'POST',headers:{'content-type':'application/json',cookie:t},body:JSON.stringify(completion)})));
+ assert.deepEqual(simultaneous.map(r=>r.status).sort(),[200,409]);
+ await Promise.all(simultaneous.map(r=>r.text()));
  assert.equal(await MaintenanceLog.count({where:{task_id:task.id}}),1);assert.equal(await EquipmentService.count({where:{equipment_id:equipment.id}}),2);
  const report=await call('GET','/reports/maintenance-completions?year='+today.slice(0,4)+'&month='+today.slice(5,7)+'&districtId='+d.id,a,undefined,200);assert.ok(report.rows.length>=1);
+ const consolidated=await call('GET','/reports/consolidated-performance?year='+today.slice(0,4)+'&month='+today.slice(5,7)+'&districtId='+d.id,a,undefined,200);
+ assert.ok(consolidated.summary.some(r=>r[0]==='Current registered schemes'&&r[1]===1));
+ for(const [format,signature] of [['pdf','%PDF'],['xlsx','PK']]){
+ const response=await fetch(base+'/reports/consolidated-performance?format='+format+'&districtId='+d.id,{headers:{cookie:a}});
+ assert.equal(response.status,200);
+ assert.ok(Buffer.from(await response.arrayBuffer()).subarray(0,4).toString().startsWith(signature));
+ }
+ const n=await call('GET','/notifications',t,undefined,200);
+ assert.ok(n.notifications.length>0);
+ await call('PATCH','/notifications/'+n.notifications[0].id+'/read',x,{},404);
+ await call('PATCH','/notifications/'+n.notifications[0].id+'/read',t,{},200);
  }finally{if(server)await new Promise(r=>server.close(r));await sequelize.close();}
 });
