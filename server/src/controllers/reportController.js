@@ -1,9 +1,12 @@
+import { managementReport } from '../utils/managementReport.js';
+import { harareToday } from '../utils/maintenanceDates.js';
+import { activityPeriod } from '../utils/dashboardActivity.js';
 import { Op } from 'sequelize';
 import { intersectScope } from '../utils/geographicScope.js';
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { Scheme, Fault, Equipment, District, Province, FaultPart, MaintenanceLog, MaintenanceTask, Inspection } from '../models/index.js';
+import { Scheme, Fault, Equipment, District, Province, FaultPart, MaintenanceLog, MaintenanceTask, Inspection, sequelize } from '../models/index.js';
 
 function geography(query,user){
  const where={};for(const [key,column] of [['provinceId','province_id'],['districtId','id']])if(query[key]!==undefined&&query[key]!==''){const n=Number(query[key]);if(!Number.isSafeInteger(n)||n<1)throw Object.assign(new Error('Invalid geographic filter'),{status:400});where[column]=n;}
@@ -95,4 +98,21 @@ export async function inspectionReport(req,res){
  const {start,end,label}=monthRange(req.query);
  const rows=(await Inspection.findAll({transaction:req.reportTransaction,where:{review_status:'Approved',inspection_date:{[Op.between]:[start,end]}},include:[schemeScope(req.query,req.user)]})).map(i=>[i.id,i.Scheme?.name,i.Scheme?.District?.Province?.name,i.inspection_date,i.overall_condition,i.review_status,i.review_note]);
  return sendReport(res,req,'Approved Inspection Report - '+label,['ID','Scheme','Province','Date','Condition','Review status','Review note'],rows,[['Metric','Value'],['Approved inspections',rows.length]]);
+}
+
+export async function consolidatedPerformance(req,res){
+ const today=harareToday(),range=monthRange(req.query);
+ const period=activityPeriod({fromDate:range.start,toDate:req.query.end===undefined&&range.end>today?today:range.end},today);
+ const collect=async transaction=>{
+  const schemes=await Scheme.findAll({include:[geography(req.query,req.user)],transaction});
+  const where={scheme_id:{[Op.in]:schemes.map(s=>s.id)}};
+  const equipment=await Equipment.findAll({where,transaction});
+  const faults=await Fault.findAll({where,transaction});
+  const inspections=await Inspection.findAll({where,transaction});
+  const tasks=await MaintenanceTask.findAll({where:{equipment_id:{[Op.in]:equipment.map(e=>e.id)}},transaction});
+  const logs=await MaintenanceLog.findAll({where:{task_id:{[Op.in]:tasks.map(t=>t.id)},completed_date:{[Op.between]:[period.from,period.to]}},transaction});
+  return managementReport({schemes,equipment,faults,inspections,tasks,logs,period,today});
+ };
+ const report=req.reportTransaction?await collect(req.reportTransaction):await sequelize.transaction({isolationLevel:'REPEATABLE READ'},collect);
+ return sendReport(res,req,'Consolidated Departmental Performance - '+period.from+' to '+period.to,report.headers,report.rows,report.summary);
 }
