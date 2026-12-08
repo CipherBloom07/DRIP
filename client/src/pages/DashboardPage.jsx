@@ -252,8 +252,9 @@ export default function DashboardPage() {
 
       <section className="bg-white border border-slate-200 rounded-lg p-5">
         <h2 className="font-bold text-slate-900">Sourced irrigation area measurements</h2>
-        <p className="text-xs text-slate-500 mt-1">Matched equipped and functional area records only: {stats?.pairedSchemes??'—'} of {stats?.totalSchemes??'—'} schemes. Not a complete national estimate unless coverage is complete.</p>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-3">{[['Equipped area',stats?.equippedHa,' ha'],['Functional area',stats?.functionalHa,' ha'],['Area functionality',stats?.areaFunctionality,'%']].map(([label,value,unit])=><div key={label} className="border rounded p-3"><p className="text-xs text-slate-500">{label}</p><p className="text-xl font-bold text-[#01275f]">{value==null?'—':value.toLocaleString()+unit}</p></div>)}</div>
+        <p className="text-xs text-slate-500 mt-1">Verified area measurements: {stats?.pairedSchemes??'—'} of {stats?.totalSchemes??'—'} schemes.</p>
+        {stats&&stats.pairedSchemes===0&&<div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-slate-50 border border-slate-200 p-3"><p className="text-xs text-slate-600">No complete area measurements recorded. Update equipped hectares, functional hectares, measurement source and date in the scheme register.</p><NavLink to="/schemes" className="text-xs font-semibold text-[#01275f] underline">Update scheme records</NavLink></div>}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">{[['Equipped area',stats?.equippedHa,' ha'],['Functional area',stats?.functionalHa,' ha'],['Area functionality',stats?.areaFunctionality,'%']].map(([label,value,unit])=><div key={label} className="border rounded p-3"><p className="text-xs text-slate-500">{label}</p><p className="text-xl font-bold text-[#01275f]">{value==null?'Not recorded':value.toLocaleString()+unit}</p></div>)}</div>
       </section>
       <DashboardActivity province={province} district={district}/>
       {/* 3. GIS Geospatial Map & Provincial Performance Matrix */}
