@@ -216,6 +216,7 @@ export default function LoginPage() {
             )}
           </form>
 
+          {!challengeToken&&<p className="text-center text-xs text-slate-600 mt-4">New to DRIP? <Link to="/register" className="font-semibold text-[#01275f] underline">Create Account</Link></p>}
           <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-center gap-2 text-slate-500 text-[11px]">
             <ShieldCheck className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.75} />
             <span>Authorized Personnel Only · 256-bit TLS Encrypted</span>
