@@ -38,13 +38,14 @@ async function start() {
         } catch (error) { console.error('Overdue maintenance check failed:', error.message); }
         try { const {runInspectionReminders}=await import('./controllers/inspectionController.js'); await runInspectionReminders(); } catch(error){console.error('Inspection reminder check failed:',error.message);}
         try { const {runFaultEscalations}=await import('./controllers/escalationController.js'); const sent=await runFaultEscalations(); if(sent)console.log('Critical fault escalation notifications: '+sent); } catch(error){console.error('Critical fault escalation failed:',error.message);}
+        try {const {runInspectionReviewReminders}=await import('./controllers/inspectionReviewReminderController.js');await runInspectionReviewReminders();}catch(error){console.error('Inspection review notification check failed:',error.message);}
         try {const {runScheduledReports}=await import('./controllers/scheduledReportController.js');await runScheduledReports();}catch(error){console.error('Scheduled report monitor failed:',error.message);}
       })();
       try { await overdueRunning; } finally { overdueRunning = undefined; }
     };
     server.once('listening', () => {
       console.log('DRIP API running on port ' + port);
-      if (production && process.env.MAINTENANCE_MONITOR !== 'false') {
+      if (process.env.MAINTENANCE_MONITOR !== 'false' && (production || process.env.MAINTENANCE_MONITOR === 'true')) {
         overdueTimer = setInterval(checkOverdue, 60 * 60 * 1000);
         overdueTimer.unref();
         void checkOverdue();
