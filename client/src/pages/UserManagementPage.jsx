@@ -171,6 +171,7 @@ export default function UserManagementPage() {
 
   async function toggleStatus(item) {
     const nextActive = !item.isActive;
+    if(nextActive&&item.registrationPending&&!window.confirm('Confirm you have verified this applicant and assigned the correct role and province. Approve registration?'))return;
     if (!nextActive && !window.confirm(`Deactivate ${item.fullName}? Their active sessions will be revoked.`)) return;
     setError('');
     setNotice('');
@@ -196,9 +197,11 @@ export default function UserManagementPage() {
   }
 
   const activeCount = users.filter(item => item.isActive).length;
+  const pendingCount=users.filter(item=>item.registrationPending).length;
 
   return (
     <div className="space-y-6">
+      {pendingCount>0&&<div className="border border-amber-200 bg-amber-50 p-3 rounded-lg text-sm text-slate-800"><strong>{pendingCount} pending registration(s) in this view.</strong> Verify identity, edit role and province/district, then activate the account. Do not approve unverified applicants.</div>}
       {/* 1. Official Institutional Page Header */}
       <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
