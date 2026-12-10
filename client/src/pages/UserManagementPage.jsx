@@ -37,13 +37,17 @@ const blankForm = {
   password: '',
 };
 
-function roleBadgeTone(roleKey) {
-  switch (roleKey) {
+function roleBadgeTone(roleName) {
+  switch (roleName) {
     case 'Admin': return 'rose';
     case 'Manager': return 'indigo';
     case 'Officer': return 'blue';
     default: return 'neutral';
   }
+}
+
+function registrationReadyForActivation(item) {
+  return !item.registrationPending || (item.role !== 'Admin' && Boolean(item.provinceId));
 }
 
 export default function UserManagementPage() {
@@ -361,20 +365,20 @@ export default function UserManagementPage() {
                       </div>
                     </td>
                     <td className="px-5 py-3.5">
-                      <Badge tone={roleBadgeTone(item.role?.key)} size="sm">
-                        {item.role?.name || 'Unassigned'}
+                      <Badge tone={roleBadgeTone(item.role)} size="sm">
+                        {item.role || 'Unassigned'}
                       </Badge>
                     </td>
                     <td className="px-5 py-3.5 text-slate-700">
-                      {item.district?.name ? (
+                      {item.districtName ? (
                         <div className="flex items-center gap-1.5 font-medium">
                           <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                          <span>{item.district.name}, {item.province?.name}</span>
+                          <span>{item.districtName}, {item.provinceName}</span>
                         </div>
-                      ) : item.province?.name ? (
+                      ) : item.provinceName ? (
                         <div className="flex items-center gap-1.5 font-medium">
                           <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                          <span>{item.province.name} (Provincial Scope)</span>
+                          <span>{item.provinceName} (Provincial Scope)</span>
                         </div>
                       ) : (
                         <span className="text-slate-600 font-medium">National Jurisdiction</span>
@@ -408,6 +412,10 @@ export default function UserManagementPage() {
                             variant="ghost"
                             size="xs"
                             onClick={() => toggleStatus(item)}
+                            disabled={!registrationReadyForActivation(item)}
+                            title={item.registrationPending && !registrationReadyForActivation(item)
+                              ? 'Edit this account and assign a non-administrator role and province before activation'
+                              : undefined}
                             className={item.isActive ? 'text-[#991b1b] hover:bg-[#fef2f2]' : 'text-[#02502a] hover:bg-[#ecfdf5]'}
                           >
                             {item.isActive ? 'Deactivate' : 'Activate'}
@@ -473,7 +481,8 @@ export default function UserManagementPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Select
-              label="Province Scope (Optional)"
+              label={editingUser?.registrationPending ? 'Province Scope (Required for Activation)' : 'Province Scope (Optional)'}
+              required={Boolean(editingUser?.registrationPending)}
               value={form.provinceId}
               onChange={e => setForm(f => ({ ...f, provinceId: e.target.value, districtId: '' }))}
             >
